@@ -1,0 +1,120 @@
+import { z } from "zod";
+import { normalizeBrPhone } from "@/domain/phone";
+import { PAYMENT_METHODS, CANCEL_REASONS } from "@/domain/types";
+
+export const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+export const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export const brPhoneSchema = z
+  .string()
+  .min(10, "Informe um WhatsApp válido com DDD")
+  .transform((val, ctx) => {
+    const normalized = normalizeBrPhone(val);
+    if (!normalized) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Informe um telefone brasileiro válido (10 ou 11 dígitos com DDD).",
+      });
+      return z.NEVER;
+    }
+    return normalized;
+  });
+
+export const createPublicAppointmentSchema = z.object({
+  serviceIds: z.array(z.string().min(1)).min(1, "Selecione pelo menos um serviço."),
+  date: z.string().regex(dateRegex, "Data inválida (use YYYY-MM-DD)."),
+  time: z.string().regex(timeRegex, "Horário inválido (use HH:mm)."),
+  clientName: z.string().trim().min(2, "Informe seu nome completo.").max(80),
+  clientPhone: brPhoneSchema,
+});
+
+export const lookupAppointmentsSchema = z.union([
+  z.object({
+    phone: brPhoneSchema,
+    bookingCode: z.string().trim().min(4, "Informe o código do agendamento.").max(16),
+  }),
+  z.object({
+    items: z
+      .array(
+        z.object({
+          phone: brPhoneSchema,
+          bookingCode: z.string().trim().min(4).max(16),
+        })
+      )
+      .min(1)
+      .max(30),
+  }),
+]);
+
+export const clientCancelSchema = z.object({
+  phone: brPhoneSchema,
+});
+
+export const loginSchema = z.object({
+  email: z.string().trim().email("E-mail inválido."),
+  password: z.string().min(6, "Senha inválida."),
+});
+
+export const walkInAppointmentSchema = z.object({
+  serviceIds: z.array(z.string().min(1)).min(1, "Selecione pelo menos um serviço."),
+  date: z.string().regex(dateRegex, "Data inválida."),
+  time: z.string().regex(timeRegex, "Horário inválido."),
+  clientName: z.string().trim().min(2, "Informe o nome do cliente.").max(80),
+  clientPhone: brPhoneSchema,
+  allowOverlap: z.boolean().optional().default(false),
+});
+
+export const checkoutSchema = z.object({
+  serviceIds: z.array(z.string().min(1)).min(1, "Mantenha pelo menos um serviço na comanda."),
+  paymentMethod: z.enum(PAYMENT_METHODS, {
+    errorMap: () => ({ message: "Selecione o método de pagamento." }),
+  }),
+});
+
+export const barberCancelSchema = z.object({
+  reason: z.enum(CANCEL_REASONS, {
+    errorMap: () => ({ message: "Selecione o motivo do cancelamento." }),
+  }),
+  notes: z.string().trim().max(300).optional().nullable(),
+  keepTimeBlocked: z.boolean().default(false),
+});
+
+export const createTimeBlockSchema = z.object({
+  date: z.string().regex(dateRegex, "Data inválida."),
+  startTime: z.string().regex(timeRegex, "Horário inicial inválido."),
+  endTime: z.string().regex(timeRegex, "Horário final inválido."),
+  reason: z.string().trim().min(2, "Informe o motivo do bloqueio.").max(120),
+});
+
+export const serviceUpsertSchema = z.object({
+  name: z.string().trim().min(2, "Informe o nome do serviço.").max(80),
+  priceCents: z.number().int().min(100, "Valor mínimo R$ 1,00."),
+  durationMin: z.number().int().min(15, "Duração mínima de 15 min.").max(240),
+  isActive: z.boolean().optional(),
+  sortOrder: z.number().int().optional(),
+});
+
+export const expenseUpsertSchema = z.object({
+  description: z.string().trim().min(2, "Informe a descrição da despesa.").max(120),
+  category: z.string().trim().min(2, "Informe a categoria.").max(60),
+  amountCents: z.number().int().min(1, "Valor deve ser maior que zero."),
+  date: z.string().regex(dateRegex, "Data inválida."),
+});
+
+export const updateSettingsSchema = z.object({
+  minCancelNoticeMin: z.number().int().min(0).max(1440).optional(),
+  isEmergencyClosed: z.boolean().optional(),
+  emergencyReason: z.string().trim().max(200).optional().nullable(),
+  businessHours: z
+    .array(
+      z.object({
+        dayOfWeek: z.number().int().min(0).max(6),
+        isOpen: z.boolean(),
+        openTime: z.string().regex(timeRegex),
+        lunchStart: z.string().regex(timeRegex).nullable().optional(),
+        lunchEnd: z.string().regex(timeRegex).nullable().optional(),
+        closeTime: z.string().regex(timeRegex),
+      })
+    )
+    .optional(),
+});

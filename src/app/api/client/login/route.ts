@@ -1,0 +1,72 @@
+import { NextRequest, NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { normalizeBrPhone } from "@/domain/phone";
+import { signClientToken, CLIENT_COOKIE_NAME } from "@/lib/client-auth";
+
+const clientLoginSchema = z.object({
+  identifier: z.string().trim().min(3, "Informe seu e-mail ou celular."),
+  password: z.string().min(6, "Senha inválida."),
+});
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    const parsed = clientLoginSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Credenciais inválidas." },
+        { status: 400 }
+      );
+    }
+
+    const { identifier, password } = parsed.data;
+    const normalizedPhone = normalizeBrPhone(identifier);
+
+    const client = await prisma.client.findFirst({
+      where: normalizedPhone
+        ? { phone: normalizedPhone }
+        : { email: identifier.toLowerCase() },
+    });
+
+    if (!client) {
+      return NextResponse.json({ error: "E-mail/celular ou senha incorretos." }, { status: 401 });
+    }
+
+    const valid = await bcrypt.compare(password, client.passwordHash);
+    if (!valid) {
+      return NextResponse.json({ error: "E-mail/celular ou senha incorretos." }, { status: 401 });
+    }
+
+    const token = await signClientToken({
+      clientId: client.id,
+      email: client.email,
+      name: client.name,
+      phone: client.phone,
+    });
+
+    const response = NextResponse.json({
+      client: {
+        id: client.id,
+        name: client.name,
+        phone: client.phone,
+        email: client.email,
+        loyaltyPoints: client.loyaltyPoints,
+      },
+    });
+
+    response.cookies.set(CLIENT_COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+
+    return response;
+  } catch (error) {
+    console.error("POST /api/client/login error:", error);
+    return NextResponse.json({ error: "Erro ao entrar na conta." }, { status: 500 });
+  }
+}

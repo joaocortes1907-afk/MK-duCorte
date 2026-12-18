@@ -1,0 +1,148 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model ShopSettings {
+  id                 String   @id @default("default")
+  name               String   @default("MK duCorte")
+  rating             Float    @default(5.0)
+  address            String
+  mapsUrl            String
+  phone              String
+  timezone           String   @default("America/Araguaina")
+  minCancelNoticeMin Int      @default(120)
+  isEmergencyClosed  Boolean  @default(false)
+  emergencyReason    String?
+  paymentMethods     String   @default("Pix,Cartão de Crédito,Cartão de Débito,Dinheiro")
+  amenities          String   @default("Wi-Fi,Estacionamento,Acessibilidade,Atende crianças")
+  updatedAt          DateTime @updatedAt
+}
+
+model Barber {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  passwordHash String
+  role         String        @default("ADMIN")
+  isActive     Boolean       @default(true)
+  appointments Appointment[]
+  timeBlocks   TimeBlock[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model BusinessHours {
+  id         String  @id @default(cuid())
+  dayOfWeek  Int     @unique
+  isOpen     Boolean @default(true)
+  openTime   String  @default("09:00")
+  lunchStart String?
+  lunchEnd   String?
+  closeTime  String  @default("20:00")
+}
+
+model Service {
+  id                  String               @id @default(cuid())
+  name                String
+  priceCents          Int
+  durationMin         Int
+  isActive            Boolean              @default(true)
+  sortOrder           Int                  @default(0)
+  appointmentServices AppointmentService[]
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+}
+
+model Client {
+  id                  String               @id @default(cuid())
+  name                String
+  phone               String               @unique
+  email               String               @unique
+  passwordHash        String
+  loyaltyPoints       Int                  @default(0)
+  appointments        Appointment[]
+  loyaltyTransactions LoyaltyTransaction[]
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+}
+
+model LoyaltyTransaction {
+  id            String   @id @default(cuid())
+  clientId      String
+  client        Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  appointmentId String?
+  points        Int
+  description   String
+  createdAt     DateTime @default(now())
+
+  @@index([clientId])
+}
+
+model Appointment {
+  id               String               @id @default(cuid())
+  bookingCode      String               @unique
+  barberId         String
+  barber           Barber               @relation(fields: [barberId], references: [id])
+  clientId         String?
+  client           Client?              @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  clientName       String
+  clientPhone      String
+  startAt          DateTime
+  endAt            DateTime
+  totalCents       Int
+  totalDurationMin Int
+  status           String               @default("CONFIRMED")
+  paymentMethod    String?
+  paidAt           DateTime?
+  cancelReason     String?
+  cancelNotes      String?
+  source           String               @default("ONLINE")
+  services         AppointmentService[]
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  @@index([startAt, endAt])
+  @@index([status])
+  @@index([paidAt])
+  @@index([clientPhone])
+}
+
+model AppointmentService {
+  id            String      @id @default(cuid())
+  appointmentId String
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  serviceId     String?
+  service       Service?    @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  serviceName   String
+  priceCents    Int
+  durationMin   Int
+}
+
+model TimeBlock {
+  id        String   @id @default(cuid())
+  barberId  String
+  barber    Barber   @relation(fields: [barberId], references: [id])
+  startAt   DateTime
+  endAt     DateTime
+  reason    String
+  createdAt DateTime @default(now())
+
+  @@index([startAt, endAt])
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  description String
+  category    String
+  amountCents Int
+  date        DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([date])
+}
