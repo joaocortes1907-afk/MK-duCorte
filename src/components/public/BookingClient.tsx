@@ -292,32 +292,32 @@ export function BookingClient({
     <div className="min-h-screen bg-[#09090B] pb-28 lg:pb-12">
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 border-b border-[#27272F] bg-[#09090B]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5">
-          <Link href="/" onClick={confirmed ? resetFlow : undefined}>
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:px-4 sm:py-3.5">
+          <Link href="/" onClick={confirmed ? resetFlow : undefined} className="shrink-0">
             <BrandMark size="sm" subtitle="Palmas/TO" />
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <Link
               href="/meus-agendamentos"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#27272F] bg-[#141418] px-3.5 py-2 text-sm font-medium text-zinc-200 transition hover:border-[#E5A93B]/50 hover:text-white"
+              className="inline-flex min-h-[40px] sm:min-h-[44px] items-center gap-1.5 rounded-xl border border-[#27272F] bg-[#141418] px-2.5 sm:px-3.5 py-2 text-xs sm:text-sm font-medium text-zinc-200 transition hover:border-[#E5A93B]/50 hover:text-white"
             >
-              <CalendarCheck className="h-4 w-4 text-[#E5A93B]" />
+              <CalendarCheck className="h-4 w-4 shrink-0 text-[#E5A93B]" />
               <span className="hidden sm:inline">Meus Agendamentos</span>
-              <span className="sm:hidden">Agendamentos</span>
+              <span className="sm:hidden">Agenda</span>
             </Link>
             <Link
               href="/perfil"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#27272F] bg-[#141418] px-3 py-2 text-sm font-medium text-zinc-200 transition hover:border-[#E5A93B]/50 hover:text-white"
+              className="inline-flex min-h-[40px] sm:min-h-[44px] items-center gap-1.5 rounded-xl border border-[#27272F] bg-[#141418] px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-medium text-zinc-200 transition hover:border-[#E5A93B]/50 hover:text-white"
             >
-              <User className="h-4 w-4 text-[#E5A93B]" />
+              <User className="h-4 w-4 shrink-0 text-[#E5A93B]" />
               <span>Perfil</span>
             </Link>
             <Link
               href="/admin"
               title="Painel do Barbeiro"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#27272F] bg-[#141418] px-3 py-2 text-xs font-medium text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-200"
+              className="inline-flex min-h-[40px] sm:min-h-[44px] items-center gap-1.5 rounded-xl border border-[#27272F] bg-[#141418] px-2.5 sm:px-3 py-2 text-xs font-medium text-zinc-400 transition hover:border-zinc-600 hover:text-zinc-200"
             >
-              <Lock className="h-3.5 w-3.5" />
+              <Lock className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden md:inline">Painel</span>
             </Link>
           </div>

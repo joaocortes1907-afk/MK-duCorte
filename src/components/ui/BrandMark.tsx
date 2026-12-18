@@ -21,7 +21,7 @@ export function BrandMark({ size = "md", subtitle }: BrandMarkProps) {
         </span>
       </div>
       <div className="min-w-0">
-        <div className={`font-bold tracking-tight text-white leading-tight ${textSize}`}>
+        <div className={`whitespace-nowrap font-bold tracking-tight text-white leading-tight ${textSize}`}>
           MK <span className="text-[#E5A93B]">duCorte</span>
         </div>
         {subtitle && <p className="truncate text-xs text-zinc-400">{subtitle}</p>}
