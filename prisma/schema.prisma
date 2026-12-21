@@ -95,6 +95,8 @@ model Appointment {
   startAt          DateTime
   endAt            DateTime
   totalCents       Int
+  discountCents    Int                  @default(0)
+  discountNote     String?
   totalDurationMin Int
   status           String               @default("CONFIRMED")
   paymentMethod    String?

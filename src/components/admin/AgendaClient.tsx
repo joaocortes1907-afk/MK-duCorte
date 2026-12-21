@@ -18,6 +18,7 @@ import {
   X,
   CreditCard,
   ShieldAlert,
+  Tag,
 } from "lucide-react";
 import {
   CANCEL_REASONS,
@@ -52,6 +53,8 @@ interface AgendaAppointment {
   startAt: string;
   endAt: string;
   totalCents: number;
+  discountCents?: number;
+  discountNote?: string | null;
   totalDurationMin: number;
   status: AppointmentStatus;
   paymentMethod: PaymentMethod | null;
@@ -73,11 +76,32 @@ interface AgendaTimeBlock {
   reason: string;
 }
 
+function formatCentsToBrlInput(cents: number): string {
+  return (cents / 100).toFixed(2).replace(".", ",");
+}
+
+function parseBrlInputToCents(raw: string): number | null {
+  const trimmed = raw.trim().replace(/^R\$\s*/i, "");
+  if (!trimmed) return null;
+  let normalized = trimmed.replace(/\s+/g, "");
+  if (normalized.includes(",") && normalized.includes(".")) {
+    normalized = normalized.replace(/\./g, "").replace(",", ".");
+  } else {
+    normalized = normalized.replace(",", ".");
+  }
+  if (!/^-?\d+(\.\d{0,2})?$/.test(normalized)) {
+    return Number.NaN;
+  }
+  const value = Number.parseFloat(normalized);
+  if (!Number.isFinite(value)) return Number.NaN;
+  return Math.round(value * 100);
+}
+
 function StatusPill({ status }: { status: AppointmentStatus }) {
   const map: Record<AppointmentStatus, string> = {
     CONFIRMED: "bg-[#22C55E]/15 text-[#22C55E] border-[#22C55E]/30",
     IN_CHAIR: "bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/30",
-    COMPLETED: "bg-[#8B5CF6]/15 text-[#A78BFA] border-[#8B5CF6]/30",
+    COMPLETED: "bg-white/10 text-zinc-200 border-white/20",
     CANCELLED_CLIENT: "bg-[#EF4444]/15 text-[#EF4444] border-[#EF4444]/30",
     CANCELLED_BARBER: "bg-[#EF4444]/15 text-[#EF4444] border-[#EF4444]/30",
   };
@@ -122,6 +146,10 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
   const [checkoutTarget, setCheckoutTarget] = useState<AgendaAppointment | null>(null);
   const [checkoutServiceIds, setCheckoutServiceIds] = useState<string[]>([]);
   const [checkoutPayment, setCheckoutPayment] = useState<PaymentMethod>("PIX");
+  const [checkoutDiscountMode, setCheckoutDiscountMode] = useState<"discount" | "final">("discount");
+  const [checkoutDiscountInput, setCheckoutDiscountInput] = useState("");
+  const [checkoutFinalInput, setCheckoutFinalInput] = useState("");
+  const [checkoutDiscountNote, setCheckoutDiscountNote] = useState("");
   const [checkoutSaving, setCheckoutSaving] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
@@ -182,11 +210,15 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
     const ids = appt.services.map((s) => s.serviceId).filter((id): id is string => Boolean(id));
     setCheckoutServiceIds(ids.length > 0 ? ids : services[0] ? [services[0].id] : []);
     setCheckoutPayment("PIX");
+    setCheckoutDiscountMode("discount");
+    setCheckoutDiscountInput("");
+    setCheckoutFinalInput("");
+    setCheckoutDiscountNote("");
     setCheckoutError(null);
   };
 
   const handleConfirmCheckout = async () => {
-    if (!checkoutTarget) return;
+    if (!checkoutTarget || checkoutDiscountValidationError) return;
     setCheckoutSaving(true);
     setCheckoutError(null);
     try {
@@ -196,6 +228,11 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
         body: JSON.stringify({
           serviceIds: checkoutServiceIds,
           paymentMethod: checkoutPayment,
+          discountCents: checkoutDiscountCents,
+          discountNote:
+            checkoutDiscountCents > 0 && checkoutDiscountNote.trim()
+              ? checkoutDiscountNote.trim()
+              : null,
         }),
       });
       const data = await res.json();
@@ -205,6 +242,8 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
       }
       setCheckoutTarget(null);
       loadAgenda();
+    } catch {
+      setCheckoutError("Erro de conexão ao fechar comanda.");
     } finally {
       setCheckoutSaving(false);
     }
@@ -333,16 +372,115 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
       ? appointments
       : appointments.filter((a) => a.status === statusFilter);
 
-  const checkoutTotalCents = services
+  const checkoutSubtotalCents = services
     .filter((s) => checkoutServiceIds.includes(s.id))
     .reduce((acc, s) => acc + s.priceCents, 0);
+
+  let checkoutDiscountCents = 0;
+  let checkoutTotalCents = checkoutSubtotalCents;
+  let checkoutDiscountValidationError: string | null = null;
+
+  if (checkoutDiscountMode === "discount") {
+    const parsed = parseBrlInputToCents(checkoutDiscountInput);
+    if (parsed !== null) {
+      if (Number.isNaN(parsed)) {
+        checkoutDiscountValidationError = "Informe um valor de desconto válido (ex: 10,00).";
+      } else if (parsed < 0) {
+        checkoutDiscountValidationError = "O desconto não pode ser negativo.";
+      } else if (parsed > checkoutSubtotalCents) {
+        checkoutDiscountValidationError = "O desconto não pode ser maior que o subtotal da comanda.";
+      } else {
+        checkoutDiscountCents = parsed;
+        checkoutTotalCents = checkoutSubtotalCents - parsed;
+      }
+    }
+  } else {
+    const parsed = parseBrlInputToCents(checkoutFinalInput);
+    if (parsed !== null) {
+      if (Number.isNaN(parsed)) {
+        checkoutDiscountValidationError = "Informe um valor combinado válido (ex: 50,00).";
+      } else if (parsed < 0) {
+        checkoutDiscountValidationError = "O valor combinado não pode ser negativo.";
+      } else if (parsed > checkoutSubtotalCents) {
+        checkoutDiscountValidationError =
+          "O valor combinado não pode ser maior que o subtotal dos serviços.";
+      } else {
+        checkoutTotalCents = parsed;
+        checkoutDiscountCents = checkoutSubtotalCents - parsed;
+      }
+    }
+  }
+
+  const handleDiscountInputChange = (raw: string) => {
+    setCheckoutDiscountMode("discount");
+    setCheckoutDiscountInput(raw);
+    const parsed = parseBrlInputToCents(raw);
+    if (parsed === null) {
+      setCheckoutFinalInput("");
+    } else if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= checkoutSubtotalCents) {
+      setCheckoutFinalInput(formatCentsToBrlInput(checkoutSubtotalCents - parsed));
+    } else {
+      setCheckoutFinalInput("");
+    }
+  };
+
+  const handleFinalInputChange = (raw: string) => {
+    setCheckoutDiscountMode("final");
+    setCheckoutFinalInput(raw);
+    const parsed = parseBrlInputToCents(raw);
+    if (parsed === null) {
+      setCheckoutDiscountInput("");
+    } else if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= checkoutSubtotalCents) {
+      const diff = checkoutSubtotalCents - parsed;
+      setCheckoutDiscountInput(diff > 0 ? formatCentsToBrlInput(diff) : "");
+    } else {
+      setCheckoutDiscountInput("");
+    }
+  };
+
+  const handleClearDiscount = () => {
+    setCheckoutDiscountMode("discount");
+    setCheckoutDiscountInput("");
+    setCheckoutFinalInput("");
+    setCheckoutDiscountNote("");
+  };
+
+  const handleToggleCheckoutService = (serviceId: string, checked: boolean) => {
+    const nextIds = checked
+      ? checkoutServiceIds.filter((id) => id !== serviceId)
+      : [...checkoutServiceIds, serviceId];
+    setCheckoutServiceIds(nextIds);
+    const nextSubtotal = services
+      .filter((s) => nextIds.includes(s.id))
+      .reduce((acc, s) => acc + s.priceCents, 0);
+
+    if (checkoutDiscountMode === "discount") {
+      const parsed = parseBrlInputToCents(checkoutDiscountInput);
+      if (parsed !== null && !Number.isNaN(parsed) && parsed >= 0 && parsed <= nextSubtotal) {
+        setCheckoutFinalInput(formatCentsToBrlInput(nextSubtotal - parsed));
+      } else if (parsed !== null) {
+        setCheckoutFinalInput("");
+      }
+    } else {
+      const parsed = parseBrlInputToCents(checkoutFinalInput);
+      if (parsed !== null && !Number.isNaN(parsed) && parsed >= 0 && parsed <= nextSubtotal) {
+        const diff = nextSubtotal - parsed;
+        setCheckoutDiscountInput(diff > 0 ? formatCentsToBrlInput(diff) : "");
+      } else if (parsed !== null) {
+        setCheckoutDiscountInput("");
+      }
+    }
+  };
 
   return (
     <div className="space-y-6">
       {/* Header & Quick Actions */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold text-white">Agenda</h1>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
+            Operação
+          </p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-white">Agenda</h1>
           <p className="text-xs text-zinc-400">
             Gerencie atendimentos, encaixes, bloqueios e fechamentos de comanda.
           </p>
@@ -356,7 +494,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
               setWalkInError(null);
               setShowWalkIn(true);
             }}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#E5A93B] px-4 text-sm font-bold text-[#09090B] hover:bg-[#D4982C]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#FAFAFA] px-4 text-sm font-bold text-[#09090B] transition hover:bg-[#E4E4E7]"
           >
             <Plus className="h-4 w-4" />
             Novo Encaixe
@@ -368,7 +506,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
               setBlockError(null);
               setShowBlockModal(true);
             }}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#27272F] bg-[#141418] px-3.5 text-sm font-semibold text-zinc-200 hover:border-zinc-500"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#242428] bg-[#111113] px-3.5 text-sm font-semibold text-zinc-200 transition hover:border-[#3A3A42] hover:text-white"
           >
             <Ban className="h-4 w-4 text-[#F59E0B]" />
             Bloquear Horário
@@ -416,16 +554,16 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
       )}
 
       {/* Navigation & Filters */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#27272F] bg-[#141418] p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#242428] bg-[#111113] p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-xl border border-[#27272F] bg-[#09090B] p-1">
+          <div className="inline-flex rounded-xl border border-[#242428] bg-[#18181B] p-1">
             {(["day", "week"] as const).map((v) => (
               <button
                 key={v}
                 type="button"
                 onClick={() => setView(v)}
                 className={`min-h-[36px] rounded-lg px-3.5 text-xs font-bold transition ${
-                  view === v ? "bg-[#E5A93B] text-[#09090B]" : "text-zinc-400 hover:text-white"
+                  view === v ? "bg-[#FAFAFA] text-[#09090B]" : "text-zinc-400 hover:text-white"
                 }`}
               >
                 {v === "day" ? "Dia" : "Semana"}
@@ -437,21 +575,21 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#27272F] bg-[#09090B] text-zinc-300 hover:border-zinc-500"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#242428] bg-[#18181B] text-zinc-300 transition hover:border-[#3A3A42] hover:text-white"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
             <button
               type="button"
               onClick={() => setDate(initialDate)}
-              className="min-h-[40px] rounded-xl border border-[#27272F] bg-[#09090B] px-3 text-xs font-semibold text-zinc-200 hover:border-[#E5A93B]/60"
+              className="min-h-[40px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-xs font-semibold text-zinc-200 transition hover:border-[#3A3A42] hover:text-white"
             >
               Hoje
             </button>
             <button
               type="button"
               onClick={() => navigate(1)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#27272F] bg-[#09090B] text-zinc-300 hover:border-zinc-500"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#242428] bg-[#18181B] text-zinc-300 transition hover:border-[#3A3A42] hover:text-white"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -459,7 +597,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-bold text-[#E5A93B]">
+          <span className="text-sm font-bold text-white tabular-nums">
             {view === "day"
               ? date.split("-").reverse().join("/")
               : `${rangeInfo.startDate.split("-").reverse().join("/")} – ${rangeInfo.endDate.split("-").reverse().join("/")}`}
@@ -467,7 +605,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="min-h-[40px] rounded-xl border border-[#27272F] bg-[#09090B] px-3 text-xs font-medium text-zinc-200 focus:border-[#E5A93B] focus:outline-none"
+            className="min-h-[40px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-xs font-medium text-zinc-200 focus:border-white focus:outline-none"
           >
             <option value="ALL">Todos os status</option>
             <option value="CONFIRMED">Confirmados</option>
@@ -514,12 +652,12 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
 
       {/* Appointments Timeline */}
       {loading ? (
-        <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#27272F] bg-[#141418] py-16 text-sm text-zinc-400">
-          <Loader2 className="h-5 w-5 animate-spin text-[#E5A93B]" />
+        <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#242428] bg-[#111113] py-16 text-sm text-zinc-400">
+          <Loader2 className="h-5 w-5 animate-spin text-white" />
           Carregando agenda...
         </div>
       ) : filteredAppointments.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#27272F] bg-[#141418]/60 p-12 text-center space-y-1">
+        <div className="rounded-2xl border border-dashed border-[#242428] bg-[#111113]/60 p-12 text-center space-y-1">
           <p className="font-semibold text-zinc-200">Nenhum agendamento neste período</p>
           <p className="text-xs text-zinc-500">
             Use &ldquo;Novo Encaixe&rdquo; para adicionar um cliente presencial ou navegue pelos dias.
@@ -530,12 +668,12 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
           {filteredAppointments.map((appt) => (
             <article
               key={appt.id}
-              className="rounded-2xl border border-[#27272F] bg-[#141418] p-4 sm:p-5 space-y-3.5"
+              className="rounded-2xl border border-[#242428] bg-[#111113] p-4 sm:p-5 space-y-3.5"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
-                  <div className="flex flex-col items-center justify-center rounded-xl border border-[#27272F] bg-[#09090B] px-3 py-2 min-w-[74px]">
-                    <span className="text-base font-extrabold text-[#E5A93B]">
+                  <div className="flex flex-col items-center justify-center rounded-xl border border-[#242428] bg-[#18181B] px-3 py-2 min-w-[74px] tabular-nums">
+                    <span className="text-base font-extrabold text-white">
                       {formatShopTimeBR(appt.startAt)}
                     </span>
                     <span className="text-[10px] text-zinc-500">
@@ -550,7 +688,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                       <StatusPill status={appt.status} />
                       <span className="font-mono text-[11px] text-zinc-500">{appt.bookingCode}</span>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-zinc-400">
+                    <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-zinc-400 tabular-nums">
                       <span className="inline-flex items-center gap-1">
                         <Phone className="h-3.5 w-3.5 text-zinc-500" />
                         {formatBrPhone(appt.clientPhone)}
@@ -566,12 +704,28 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                   </div>
                 </div>
 
-                <div className="text-right">
-                  <p className="text-lg font-extrabold text-[#E5A93B]">
+                <div className="text-right tabular-nums">
+                  <p className="text-lg font-extrabold text-white">
                     {formatCurrencyBRL(appt.totalCents)}
                   </p>
+                  {appt.discountCents && appt.discountCents > 0 ? (
+                    <div className="mt-0.5 flex flex-col items-end gap-0.5">
+                      <span
+                        title={appt.discountNote ?? undefined}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#22C55E]/30 bg-[#22C55E]/10 px-2 py-0.5 text-[10px] font-semibold text-[#22C55E]"
+                      >
+                        <Tag className="h-2.5 w-2.5" />
+                        Desconto: -{formatCurrencyBRL(appt.discountCents)}
+                      </span>
+                      {appt.discountNote && (
+                        <span className="max-w-[180px] truncate text-[10px] text-zinc-400">
+                          {appt.discountNote}
+                        </span>
+                      )}
+                    </div>
+                  ) : null}
                   {appt.paymentMethod && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#22C55E]">
+                    <span className="mt-0.5 flex items-center justify-end gap-1 text-[11px] font-medium text-[#22C55E]">
                       <CreditCard className="h-3 w-3" />
                       {PAYMENT_METHOD_LABELS[appt.paymentMethod]}
                     </span>
@@ -586,7 +740,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
               )}
 
               {/* Actions */}
-              <div className="flex flex-wrap items-center gap-2 border-t border-[#27272F] pt-3">
+              <div className="flex flex-wrap items-center gap-2 border-t border-[#242428] pt-3">
                 {appt.status === "CONFIRMED" && (
                   <button
                     type="button"
@@ -632,7 +786,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                   )}
                   target="_blank"
                   rel="noreferrer"
-                  className="ml-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#27272F] bg-[#09090B] px-3 text-xs font-semibold text-zinc-300 hover:border-[#22C55E]/50 hover:text-[#22C55E]"
+                  className="ml-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#242428] bg-[#18181B] px-3 text-xs font-semibold text-zinc-300 transition hover:border-[#22C55E]/50 hover:text-[#22C55E]"
                 >
                   <MessageCircle className="h-3.5 w-3.5" />
                   WhatsApp
@@ -645,11 +799,15 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
 
       {/* MODAL: Novo Encaixe */}
       {showWalkIn && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[#27272F] bg-[#141418] p-5 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white">Novo Encaixe Manual</h2>
-              <button type="button" onClick={() => setShowWalkIn(false)} className="text-zinc-400 hover:text-white">
+              <button
+                type="button"
+                onClick={() => setShowWalkIn(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-[#18181B] hover:text-white"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -673,60 +831,70 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
             <form onSubmit={(e) => handleWalkInSubmit(e, false)} className="space-y-3.5">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs text-zinc-400">Data</label>
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Data
+                  </label>
                   <input
                     type="date"
                     required
                     value={walkInDate}
                     onChange={(e) => setWalkInDate(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#27272F] bg-[#09090B] px-3 text-sm text-white"
+                    className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white focus:border-white focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-zinc-400">Horário</label>
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Horário
+                  </label>
                   <input
                     type="time"
                     required
                     value={walkInTime}
                     onChange={(e) => setWalkInTime(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#27272F] bg-[#09090B] px-3 text-sm text-white"
+                    className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white focus:border-white focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">Nome do Cliente</label>
+                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Nome do Cliente
+                </label>
                 <input
                   type="text"
                   required
                   value={walkInName}
                   onChange={(e) => setWalkInName(e.target.value)}
                   placeholder="Ex: Carlos Eduardo"
-                  className="w-full min-h-[44px] rounded-xl border border-[#27272F] bg-[#09090B] px-3 text-sm text-white"
+                  className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">WhatsApp</label>
+                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  WhatsApp
+                </label>
                 <input
                   type="tel"
                   required
                   value={walkInPhone}
                   onChange={(e) => setWalkInPhone(maskBrPhoneInput(e.target.value))}
                   placeholder="(63) 99999-9999"
-                  className="w-full min-h-[44px] rounded-xl border border-[#27272F] bg-[#09090B] px-3 text-sm text-white"
+                  className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs text-zinc-400">Serviços</label>
-                <div className="max-h-44 space-y-1.5 overflow-y-auto rounded-xl border border-[#27272F] bg-[#09090B] p-2.5">
+                <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Serviços
+                </label>
+                <div className="max-h-44 space-y-1.5 overflow-y-auto rounded-xl border border-[#242428] bg-[#18181B] p-2.5">
                   {services.map((s) => {
                     const checked = walkInServices.includes(s.id);
                     return (
                       <label
                         key={s.id}
-                        className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-xs hover:bg-[#141418]"
+                        className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-xs hover:bg-[#111113]"
                       >
                         <span className="flex items-center gap-2 text-zinc-200">
                           <input
@@ -737,11 +905,11 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                                 checked ? prev.filter((id) => id !== s.id) : [...prev, s.id]
                               )
                             }
-                            className="accent-[#E5A93B]"
+                            className="accent-white"
                           />
                           {s.name} ({s.durationMin}m)
                         </span>
-                        <span className="font-semibold text-[#E5A93B]">
+                        <span className="font-semibold text-white tabular-nums">
                           {formatCurrencyBRL(s.priceCents)}
                         </span>
                       </label>
@@ -753,7 +921,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
               <button
                 type="submit"
                 disabled={walkInSaving || walkInServices.length === 0}
-                className="w-full min-h-[46px] rounded-xl bg-[#E5A93B] text-sm font-bold text-[#09090B] hover:bg-[#D4982C] disabled:opacity-50"
+                className="w-full min-h-[46px] rounded-xl bg-[#FAFAFA] text-sm font-bold text-[#09090B] transition hover:bg-[#E4E4E7] disabled:opacity-50"
               >
                 {walkInSaving ? "Salvando..." : "Salvar Encaixe"}
               </button>
@@ -764,11 +932,15 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
 
       {/* MODAL: Bloquear Horário */}
       {showBlockModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-[#27272F] bg-[#141418] p-5 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white">Bloquear Horário</h2>
-              <button type="button" onClick={() => setShowBlockModal(false)} className="text-zinc-400 hover:text-white">
+              <button
+                type="button"
+                onClick={() => setShowBlockModal(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-[#18181B] hover:text-white"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -779,52 +951,60 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
             )}
             <form onSubmit={handleBlockSubmit} className="space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">Data</label>
+                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Data
+                </label>
                 <input
                   type="date"
                   required
                   value={blockDate}
                   onChange={(e) => setBlockDate(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#27272F] bg-[#09090B] px-3 text-sm text-white"
+                  className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white focus:border-white focus:outline-none"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs text-zinc-400">Início</label>
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Início
+                  </label>
                   <input
                     type="time"
                     required
                     value={blockStart}
                     onChange={(e) => setBlockStart(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#27272F] bg-[#09090B] px-3 text-sm text-white"
+                    className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white focus:border-white focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-zinc-400">Fim</label>
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Fim
+                  </label>
                   <input
                     type="time"
                     required
                     value={blockEnd}
                     onChange={(e) => setBlockEnd(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#27272F] bg-[#09090B] px-3 text-sm text-white"
+                    className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white focus:border-white focus:outline-none"
                   />
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">Motivo</label>
+                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Motivo
+                </label>
                 <input
                   type="text"
                   required
                   value={blockReason}
                   onChange={(e) => setBlockReason(e.target.value)}
                   placeholder="Ex: Almoço, Folga, Compromisso"
-                  className="w-full min-h-[44px] rounded-xl border border-[#27272F] bg-[#09090B] px-3 text-sm text-white"
+                  className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
                 disabled={blockSaving}
-                className="w-full min-h-[46px] rounded-xl bg-[#F59E0B] text-sm font-bold text-[#09090B] hover:bg-amber-400 disabled:opacity-50"
+                className="w-full min-h-[46px] rounded-xl bg-[#F59E0B] text-sm font-bold text-[#09090B] transition hover:bg-amber-400 disabled:opacity-50"
               >
                 {blockSaving ? "Bloqueando..." : "Confirmar Bloqueio"}
               </button>
@@ -835,8 +1015,8 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
 
       {/* MODAL: Fechamento de Comanda (Checkout) */}
       {checkoutTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[#27272F] bg-[#141418] p-5 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-lg font-bold text-white">Fechar Comanda</h2>
@@ -844,7 +1024,11 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                   {checkoutTarget.clientName} · {checkoutTarget.bookingCode}
                 </p>
               </div>
-              <button type="button" onClick={() => setCheckoutTarget(null)} className="text-zinc-400 hover:text-white">
+              <button
+                type="button"
+                onClick={() => setCheckoutTarget(null)}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-[#18181B] hover:text-white"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -856,31 +1040,27 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
             )}
 
             <div>
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                 Conferir / Ajustar Serviços
               </p>
-              <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl border border-[#27272F] bg-[#09090B] p-2.5">
+              <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-xl border border-[#242428] bg-[#18181B] p-2.5">
                 {services.map((s) => {
                   const checked = checkoutServiceIds.includes(s.id);
                   return (
                     <label
                       key={s.id}
-                      className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-2 text-xs hover:bg-[#141418]"
+                      className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-2 text-xs hover:bg-[#111113]"
                     >
                       <span className="flex items-center gap-2 text-zinc-200">
                         <input
                           type="checkbox"
                           checked={checked}
-                          onChange={() =>
-                            setCheckoutServiceIds((prev) =>
-                              checked ? prev.filter((id) => id !== s.id) : [...prev, s.id]
-                            )
-                          }
-                          className="accent-[#E5A93B]"
+                          onChange={() => handleToggleCheckoutService(s.id, checked)}
+                          className="accent-white"
                         />
                         {s.name}
                       </span>
-                      <span className="font-semibold text-[#E5A93B]">
+                      <span className="font-semibold text-white tabular-nums">
                         {formatCurrencyBRL(s.priceCents)}
                       </span>
                     </label>
@@ -890,7 +1070,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
             </div>
 
             <div>
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                 Método de Pagamento (Obrigatório)
               </p>
               <div className="grid grid-cols-2 gap-2">
@@ -901,8 +1081,8 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                     onClick={() => setCheckoutPayment(method)}
                     className={`min-h-[44px] rounded-xl border px-3 text-xs font-bold transition ${
                       checkoutPayment === method
-                        ? "border-[#E5A93B] bg-[#E5A93B]/15 text-[#E5A93B]"
-                        : "border-[#27272F] bg-[#09090B] text-zinc-300"
+                        ? "border-[#FAFAFA] bg-[#FAFAFA] text-[#09090B]"
+                        : "border-[#242428] bg-[#18181B] text-zinc-300 hover:border-[#3A3A42] hover:text-white"
                     }`}
                   >
                     {PAYMENT_METHOD_LABELS[method]}
@@ -911,18 +1091,101 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-[#27272F] bg-[#09090B] p-4">
-              <span className="text-sm font-semibold text-zinc-300">Total a Receber</span>
-              <span className="text-xl font-extrabold text-[#22C55E]">
-                {formatCurrencyBRL(checkoutTotalCents)}
-              </span>
+            {/* Desconto / Valor combinado */}
+            <div className="space-y-2.5 rounded-xl border border-[#242428] bg-[#18181B] p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Desconto / Valor Combinado
+                </p>
+                {(checkoutDiscountCents > 0 || checkoutDiscountInput || checkoutFinalInput) && (
+                  <button
+                    type="button"
+                    onClick={handleClearDiscount}
+                    className="text-[11px] font-semibold text-zinc-400 hover:text-white underline underline-offset-2"
+                  >
+                    Remover desconto
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block text-[11px] text-zinc-400">Desconto (R$)</label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={checkoutDiscountInput}
+                    onChange={(e) => handleDiscountInputChange(e.target.value)}
+                    placeholder="0,00"
+                    className="w-full min-h-[42px] rounded-xl border border-[#242428] bg-[#111113] px-3 text-sm text-white tabular-nums placeholder:text-zinc-600 focus:border-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-zinc-400">Valor combinado (R$)</label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={checkoutFinalInput}
+                    onChange={(e) => handleFinalInputChange(e.target.value)}
+                    placeholder={formatCentsToBrlInput(checkoutSubtotalCents)}
+                    className="w-full min-h-[42px] rounded-xl border border-[#242428] bg-[#111113] px-3 text-sm text-white tabular-nums placeholder:text-zinc-600 focus:border-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {checkoutDiscountValidationError && (
+                <p className="text-xs font-medium text-[#EF4444]">
+                  {checkoutDiscountValidationError}
+                </p>
+              )}
+
+              <div>
+                <label className="mb-1 block text-[11px] text-zinc-400">
+                  Motivo / Observação (opcional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={checkoutDiscountNote}
+                  onChange={(e) => setCheckoutDiscountNote(e.target.value)}
+                  placeholder="Ex: Cliente parceiro, afinidade..."
+                  className="w-full min-h-[40px] rounded-xl border border-[#242428] bg-[#111113] px-3 text-xs text-white placeholder:text-zinc-600 focus:border-white focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-[#242428] bg-[#18181B] p-4 tabular-nums">
+              <div className="flex items-center justify-between text-xs text-zinc-400">
+                <span>Subtotal dos serviços</span>
+                <span className="font-medium text-zinc-200">
+                  {formatCurrencyBRL(checkoutSubtotalCents)}
+                </span>
+              </div>
+              {checkoutDiscountCents > 0 && (
+                <div className="flex items-center justify-between text-xs text-[#22C55E]">
+                  <span>Desconto aplicado</span>
+                  <span className="font-semibold">
+                    - {formatCurrencyBRL(checkoutDiscountCents)}
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center justify-between border-t border-[#242428] pt-2">
+                <span className="text-sm font-semibold text-zinc-200">Total a Receber</span>
+                <span className="text-xl font-extrabold text-[#22C55E]">
+                  {formatCurrencyBRL(checkoutTotalCents)}
+                </span>
+              </div>
             </div>
 
             <button
               type="button"
-              disabled={checkoutSaving || checkoutServiceIds.length === 0}
+              disabled={
+                checkoutSaving ||
+                checkoutServiceIds.length === 0 ||
+                Boolean(checkoutDiscountValidationError)
+              }
               onClick={handleConfirmCheckout}
-              className="w-full min-h-[48px] rounded-xl bg-[#22C55E] text-sm font-extrabold text-[#09090B] hover:bg-[#16A34A] disabled:opacity-50"
+              className="w-full min-h-[48px] rounded-xl bg-[#22C55E] text-sm font-extrabold text-[#09090B] transition hover:bg-[#16A34A] disabled:opacity-50"
             >
               {checkoutSaving ? "Finalizando..." : "Confirmar Pagamento e Concluir"}
             </button>
@@ -932,8 +1195,8 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
 
       {/* MODAL: Cancelamento por Imprevisto */}
       {cancelTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-[#27272F] bg-[#141418] p-5 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white">Cancelar por Imprevisto</h2>
               <button
@@ -942,7 +1205,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                   setCancelTarget(null);
                   setCancelResultWhatsApp(null);
                 }}
-                className="text-zinc-400 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-[#18181B] hover:text-white"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -954,14 +1217,14 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                   Agendamento de <strong>{cancelResultWhatsApp.clientName}</strong> cancelado. Envie
                   a mensagem pronta abaixo pelo WhatsApp:
                 </div>
-                <p className="rounded-xl border border-[#27272F] bg-[#09090B] p-3 text-xs text-zinc-300 leading-relaxed">
+                <p className="rounded-xl border border-[#242428] bg-[#18181B] p-3 text-xs text-zinc-300 leading-relaxed">
                   {cancelResultWhatsApp.message}
                 </p>
                 <a
                   href={cancelResultWhatsApp.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#22C55E] px-4 text-sm font-bold text-[#09090B] hover:bg-[#16A34A]"
+                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#16A34A] px-4 text-sm font-bold text-white transition hover:bg-[#15803D]"
                 >
                   <MessageCircle className="h-4 w-4" />
                   Avisar Cliente no WhatsApp
@@ -985,11 +1248,13 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                 </p>
 
                 <div>
-                  <label className="mb-1 block text-xs text-zinc-400">Motivo (obrigatório)</label>
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Motivo (obrigatório)
+                  </label>
                   <select
                     value={cancelReason}
                     onChange={(e) => setCancelReason(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#27272F] bg-[#09090B] px-3 text-sm text-white"
+                    className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white focus:border-white focus:outline-none"
                   >
                     {CANCEL_REASONS.map((r) => (
                       <option key={r} value={r}>
@@ -1000,22 +1265,24 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs text-zinc-400">Observação (opcional)</label>
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Observação (opcional)
+                  </label>
                   <textarea
                     rows={2}
                     value={cancelNotes}
                     onChange={(e) => setCancelNotes(e.target.value)}
                     placeholder="Ex: Voltamos amanhã normalmente."
-                    className="w-full rounded-xl border border-[#27272F] bg-[#09090B] p-3 text-sm text-white"
+                    className="w-full rounded-xl border border-[#242428] bg-[#18181B] p-3 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
                   />
                 </div>
 
-                <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[#27272F] bg-[#09090B] p-3 text-xs text-zinc-300">
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[#242428] bg-[#18181B] p-3 text-xs text-zinc-300">
                   <input
                     type="checkbox"
                     checked={keepTimeBlocked}
                     onChange={(e) => setKeepTimeBlocked(e.target.checked)}
-                    className="accent-[#E5A93B]"
+                    className="accent-white"
                   />
                   Manter este horário bloqueado na agenda (não liberar para outros clientes)
                 </label>
@@ -1023,7 +1290,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                 <button
                   type="submit"
                   disabled={cancelSaving}
-                  className="w-full min-h-[46px] rounded-xl bg-[#EF4444] text-sm font-bold text-white hover:bg-red-600 disabled:opacity-50"
+                  className="w-full min-h-[46px] rounded-xl bg-[#EF4444] text-sm font-bold text-white transition hover:bg-red-600 disabled:opacity-50"
                 >
                   {cancelSaving ? "Cancelando..." : "Confirmar Cancelamento e Gerar WhatsApp"}
                 </button>
@@ -1035,11 +1302,15 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
 
       {/* MODAL: Fechar Barbearia por Imprevisto */}
       {showEmergencyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-[#EF4444]/40 bg-[#141418] p-5 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-[#EF4444]/40 bg-[#111113] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white">Fechar Barbearia por Imprevisto</h2>
-              <button type="button" onClick={() => setShowEmergencyModal(false)} className="text-zinc-400 hover:text-white">
+              <button
+                type="button"
+                onClick={() => setShowEmergencyModal(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-[#18181B] hover:text-white"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -1048,20 +1319,22 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
               agendamentos existentes acessíveis aqui no painel.
             </p>
             <div>
-              <label className="mb-1 block text-xs text-zinc-400">Motivo exibido aos clientes (opcional)</label>
+              <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                Motivo exibido aos clientes (opcional)
+              </label>
               <input
                 type="text"
                 value={emergencyInputReason}
                 onChange={(e) => setEmergencyInputReason(e.target.value)}
                 placeholder="Ex: Falta de energia na quadra. Voltamos amanhã!"
-                className="w-full min-h-[44px] rounded-xl border border-[#27272F] bg-[#09090B] px-3 text-sm text-white"
+                className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
               />
             </div>
             <button
               type="button"
               disabled={emergencySaving}
               onClick={() => handleToggleEmergency(true, emergencyInputReason)}
-              className="w-full min-h-[46px] rounded-xl bg-[#EF4444] text-sm font-bold text-white hover:bg-red-600 disabled:opacity-50"
+              className="w-full min-h-[46px] rounded-xl bg-[#EF4444] text-sm font-bold text-white transition hover:bg-red-600 disabled:opacity-50"
             >
               {emergencySaving ? "Ativando..." : "Ativar Fechamento de Emergência"}
             </button>

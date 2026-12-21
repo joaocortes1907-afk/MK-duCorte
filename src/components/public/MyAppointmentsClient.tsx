@@ -50,12 +50,14 @@ function StatusBadge({ status }: { status: AppointmentStatus }) {
   const styles: Record<AppointmentStatus, string> = {
     CONFIRMED: "bg-[#22C55E]/15 text-[#22C55E] border-[#22C55E]/30",
     IN_CHAIR: "bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/30",
-    COMPLETED: "bg-[#8B5CF6]/15 text-[#A78BFA] border-[#8B5CF6]/30",
+    COMPLETED: "bg-white/10 text-zinc-200 border-white/20",
     CANCELLED_CLIENT: "bg-[#EF4444]/15 text-[#EF4444] border-[#EF4444]/30",
     CANCELLED_BARBER: "bg-[#EF4444]/15 text-[#EF4444] border-[#EF4444]/30",
   };
   return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${styles[status]}`}>
+    <span
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${styles[status]}`}
+    >
       {STATUS_LABELS[status] ?? status}
     </span>
   );
@@ -197,27 +199,31 @@ export function MyAppointmentsClient({
   };
 
   return (
-    <div className="min-h-screen bg-[#09090B] pb-12">
-      <header className="sticky top-0 z-30 border-b border-[#27272F] bg-[#09090B]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3.5">
-          <Link href="/">
+    <div className="min-h-screen bg-[#070708] pb-12">
+      <header className="sticky top-0 z-30 border-b border-[#242428] bg-[#070708]/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-3 py-3 sm:px-4 sm:py-3.5">
+          <Link href="/" className="shrink-0">
             <BrandMark size="sm" subtitle="Meus Agendamentos" />
           </Link>
           <Link
             href="/"
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#27272F] bg-[#141418] px-3.5 text-sm font-semibold text-zinc-200 hover:border-[#E5A93B]/50"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#242428] bg-[#111113] px-3 sm:px-3.5 text-xs sm:text-sm font-semibold text-zinc-200 transition hover:border-[#3A3A42] hover:text-white"
           >
-            <ArrowLeft className="h-4 w-4 text-[#E5A93B]" />
-            Novo Agendamento
+            <ArrowLeft className="h-4 w-4 text-zinc-300" />
+            <span className="hidden sm:inline">Novo Agendamento</span>
+            <span className="sm:hidden">Agendar</span>
           </Link>
         </div>
       </header>
 
       <main className="mx-auto max-w-3xl px-4 pt-6 space-y-6">
         {/* Manual Lookup Card */}
-        <section className="rounded-2xl border border-[#27272F] bg-[#141418] p-5 space-y-4">
+        <section className="rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4">
           <div>
-            <h1 className="text-xl font-bold text-white">Consultar Agendamento</h1>
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
+              Consulta Rápida
+            </p>
+            <h1 className="mt-0.5 text-xl font-bold text-white">Consultar Agendamento</h1>
             <p className="mt-1 text-xs text-zinc-400">
               Por segurança, informe seu WhatsApp e o código do agendamento (ex: MK-4F9A).
             </p>
@@ -231,7 +237,7 @@ export function MyAppointmentsClient({
                 value={phoneInput}
                 onChange={(e) => setPhoneInput(maskBrPhoneInput(e.target.value))}
                 placeholder="(63) 98428-5282"
-                className="w-full min-h-[46px] rounded-xl border border-[#27272F] bg-[#09090B] px-3.5 text-sm text-white placeholder:text-zinc-500 focus:border-[#E5A93B] focus:outline-none"
+                className="w-full min-h-[46px] rounded-xl border border-[#242428] bg-[#18181B] px-3.5 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
               />
             </div>
             <div className="sm:col-span-4">
@@ -241,16 +247,20 @@ export function MyAppointmentsClient({
                 value={codeInput}
                 onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
                 placeholder="Código (ex: MK-4F9A)"
-                className="w-full min-h-[46px] rounded-xl border border-[#27272F] bg-[#09090B] px-3.5 text-sm uppercase text-white placeholder:text-zinc-500 focus:border-[#E5A93B] focus:outline-none"
+                className="w-full min-h-[46px] rounded-xl border border-[#242428] bg-[#18181B] px-3.5 text-sm uppercase text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
               />
             </div>
             <div className="sm:col-span-3">
               <button
                 type="submit"
                 disabled={searching}
-                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#E5A93B] px-4 text-sm font-bold text-[#09090B] hover:bg-[#D4982C] disabled:opacity-50"
+                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#FAFAFA] px-4 text-sm font-bold text-[#09090B] transition hover:bg-[#E4E4E7] disabled:opacity-50"
               >
-                {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                {searching ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Search className="h-4 w-4" />
+                )}
                 Buscar
               </button>
             </div>
@@ -265,26 +275,26 @@ export function MyAppointmentsClient({
         </section>
 
         {actionFeedback && (
-          <div className="rounded-xl border border-[#E5A93B]/40 bg-[#E5A93B]/10 p-3.5 text-sm text-[#E5A93B]">
+          <div className="rounded-xl border border-[#3A3A42] bg-[#18181B] p-3.5 text-sm text-zinc-100">
             {actionFeedback}
           </div>
         )}
 
         {/* Saved & Found List */}
         <section className="space-y-3">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-400">
+          <h2 className="text-xs font-bold uppercase tracking-widest text-zinc-400">
             {loggedClientName
               ? `Agendamentos de ${loggedClientName}`
               : "Seus agendamentos neste dispositivo"}
           </h2>
 
           {loadingInitial ? (
-            <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#27272F] bg-[#141418] py-12 text-sm text-zinc-400">
-              <Loader2 className="h-5 w-5 animate-spin text-[#E5A93B]" />
+            <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#242428] bg-[#111113] py-12 text-sm text-zinc-400">
+              <Loader2 className="h-5 w-5 animate-spin text-white" />
               Carregando agendamentos...
             </div>
           ) : appointments.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#27272F] bg-[#141418]/60 p-10 text-center space-y-2">
+            <div className="rounded-2xl border border-dashed border-[#242428] bg-[#111113]/60 p-10 text-center space-y-2">
               <Ticket className="mx-auto h-8 w-8 text-zinc-600" />
               <p className="font-semibold text-zinc-300">Nenhum agendamento salvo aqui</p>
               <p className="text-xs text-zinc-500">
@@ -302,40 +312,40 @@ export function MyAppointmentsClient({
               return (
                 <article
                   key={appt.id}
-                  className="rounded-2xl border border-[#27272F] bg-[#141418] p-5 space-y-4"
+                  className="rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-sm font-bold text-[#E5A93B]">
+                        <span className="font-mono text-sm font-bold tracking-wider text-white">
                           {appt.bookingCode}
                         </span>
                         <StatusBadge status={appt.status} />
                       </div>
-                      <p className="mt-1 font-semibold text-white">{appt.clientName}</p>
+                      <p className="mt-1 font-semibold text-zinc-200">{appt.clientName}</p>
                     </div>
-                    <div className="text-right">
+                    <div className="text-right tabular-nums">
                       <p className="flex items-center justify-end gap-1.5 text-sm font-bold text-white">
-                        <Calendar className="h-4 w-4 text-[#E5A93B]" />
+                        <Calendar className="h-4 w-4 text-zinc-400" />
                         {formatShopDateBR(appt.startAt)}
                       </p>
                       <p className="flex items-center justify-end gap-1.5 text-sm text-zinc-400">
-                        <Clock className="h-3.5 w-3.5" />
+                        <Clock className="h-3.5 w-3.5 text-zinc-500" />
                         {formatShopTimeBR(appt.startAt)} · {formatDurationMin(appt.totalDurationMin)}
                       </p>
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-[#27272F] bg-[#09090B]/60 p-3 space-y-1 text-sm">
+                  <div className="rounded-xl border border-[#242428] bg-[#18181B] p-3 space-y-1 text-sm tabular-nums">
                     {appt.services.map((s) => (
                       <div key={s.id} className="flex justify-between text-zinc-300">
                         <span>{s.serviceName}</span>
                         <span>{formatCurrencyBRL(s.priceCents)}</span>
                       </div>
                     ))}
-                    <div className="border-t border-[#27272F] pt-2 mt-2 flex justify-between font-bold">
-                      <span className="text-zinc-200">Total</span>
-                      <span className="text-[#E5A93B]">{formatCurrencyBRL(appt.totalCents)}</span>
+                    <div className="border-t border-[#242428] pt-2 mt-2 flex justify-between font-bold">
+                      <span className="text-zinc-300">Total</span>
+                      <span className="text-white">{formatCurrencyBRL(appt.totalCents)}</span>
                     </div>
                   </div>
 

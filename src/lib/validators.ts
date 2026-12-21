@@ -69,6 +69,8 @@ export const checkoutSchema = z.object({
   paymentMethod: z.enum(PAYMENT_METHODS, {
     errorMap: () => ({ message: "Selecione o método de pagamento." }),
   }),
+  discountCents: z.number().int().min(0, "O desconto não pode ser negativo.").optional().default(0),
+  discountNote: z.string().trim().max(120, "A observação pode ter no máximo 120 caracteres.").optional().nullable(),
 });
 
 export const barberCancelSchema = z.object({

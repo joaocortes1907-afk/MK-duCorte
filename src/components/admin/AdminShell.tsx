@@ -34,10 +34,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#09090B] text-zinc-100 flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#070708] text-zinc-100 flex flex-col lg:flex-row">
       {/* Desktop Fixed Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-[#27272F] bg-[#141418]">
-        <div className="p-5 border-b border-[#27272F]">
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-[#242428] bg-[#111113]">
+        <div className="p-5 border-b border-[#242428]">
           <BrandMark size="sm" subtitle="Gestão da Barbearia" />
         </div>
 
@@ -51,8 +51,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 href={item.href}
                 className={`flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
                   active
-                    ? "bg-[#E5A93B]/15 text-[#E5A93B] border border-[#E5A93B]/30"
-                    : "text-zinc-400 hover:bg-[#09090B]/60 hover:text-zinc-100 border border-transparent"
+                    ? "bg-[#FAFAFA] text-[#09090B]"
+                    : "text-zinc-400 hover:bg-[#18181B] hover:text-white"
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -62,19 +62,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="p-3 border-t border-[#27272F] space-y-1.5">
+        <div className="p-3 border-t border-[#242428] space-y-1.5">
           <Link
             href="/"
             target="_blank"
-            className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-400 hover:bg-[#09090B]/60 hover:text-zinc-100 transition"
+            className="flex min-h-[44px] items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-400 hover:bg-[#18181B] hover:text-white transition"
           >
-            <ExternalLink className="h-4 w-4 text-[#E5A93B]" />
+            <ExternalLink className="h-4 w-4 text-zinc-400" />
             <span>Ver página pública</span>
           </Link>
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex min-h-[44px] items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-medium text-red-400 hover:bg-[#EF4444]/10 transition"
+            className="w-full flex min-h-[44px] items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-medium text-[#EF4444] hover:bg-[#EF4444]/10 transition"
           >
             <LogOut className="h-4 w-4" />
             <span>Sair do painel</span>
@@ -83,22 +83,22 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Mobile Top Header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#27272F] bg-[#141418]/95 px-4 py-3 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[#242428] bg-[#111113]/95 px-4 py-3 backdrop-blur-md lg:hidden">
         <BrandMark size="sm" subtitle="Painel Admin" />
         <div className="flex items-center gap-2">
           <Link
             href="/"
             target="_blank"
             title="Ver página pública"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#27272F] bg-[#09090B] text-zinc-300"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#242428] bg-[#18181B] text-zinc-300 hover:border-[#3A3A42] hover:text-white"
           >
-            <ExternalLink className="h-4 w-4 text-[#E5A93B]" />
+            <ExternalLink className="h-4 w-4" />
           </Link>
           <button
             type="button"
             onClick={handleLogout}
             title="Sair"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#27272F] bg-[#09090B] text-red-400"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#242428] bg-[#18181B] text-[#EF4444] hover:border-[#EF4444]/40"
           >
             <LogOut className="h-4 w-4" />
           </button>
@@ -111,7 +111,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* Mobile Fixed Bottom Navigation */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[#27272F] bg-[#141418]/95 backdrop-blur-md lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[#242428] bg-[#111113]/95 backdrop-blur-md lg:hidden">
         <div className="grid grid-cols-4">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -120,10 +120,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-semibold transition ${
-                  active ? "text-[#E5A93B]" : "text-zinc-400"
+                className={`relative flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-semibold transition ${
+                  active ? "text-white" : "text-zinc-500 hover:text-zinc-300"
                 }`}
               >
+                {active && (
+                  <span className="absolute top-0 h-0.5 w-10 rounded-full bg-white" />
+                )}
                 <Icon className="h-5 w-5" />
                 <span>{item.label}</span>
               </Link>

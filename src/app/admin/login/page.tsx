@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Lock, Mail, Loader2, ArrowLeft } from "lucide-react";
-import { BrandMark } from "@/components/ui/BrandMark";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -38,15 +37,29 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#09090B] flex flex-col items-center justify-center px-4 py-10">
+    <div className="min-h-screen bg-[#070708] flex flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-md space-y-6">
-        <div className="flex flex-col items-center gap-3">
-          <BrandMark size="lg" subtitle="Painel do Barbeiro" />
+        <div className="flex flex-col items-center text-center gap-3">
+          <div className="h-20 w-20 overflow-hidden rounded-2xl border border-[#2A2A30] bg-black">
+            <img
+              src="/logo-mk.jpg"
+              alt="MK duCorte"
+              className="h-full w-full object-cover"
+            />
+          </div>
+          <div>
+            <p className="text-xl font-bold tracking-tight text-white">
+              MK <span className="font-medium text-zinc-300">duCorte</span>
+            </p>
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
+              Painel do Barbeiro
+            </p>
+          </div>
         </div>
 
-        <div className="rounded-2xl border border-[#27272F] bg-[#141418] p-6 space-y-5 shadow-2xl shadow-black/60">
+        <div className="rounded-2xl border border-[#242428] bg-[#111113] p-6 space-y-5">
           <div>
-            <h1 className="text-xl font-bold text-white">Acesso Restrito</h1>
+            <h1 className="text-lg font-bold text-white">Acesso Restrito</h1>
             <p className="mt-1 text-xs text-zinc-400">
               Entre com seu e-mail e senha de barbeiro para gerenciar a MK duCorte.
             </p>
@@ -62,7 +75,7 @@ export default function AdminLoginPage() {
             <div>
               <label
                 htmlFor="email"
-                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400"
+                className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400"
               >
                 E-mail
               </label>
@@ -75,7 +88,7 @@ export default function AdminLoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="admin@mkducorte.com.br"
-                  className="w-full min-h-[48px] rounded-xl border border-[#27272F] bg-[#09090B] pl-10 pr-4 text-sm text-white placeholder:text-zinc-500 focus:border-[#E5A93B] focus:outline-none"
+                  className="w-full min-h-[48px] rounded-xl border border-[#242428] bg-[#18181B] pl-10 pr-4 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
                 />
               </div>
             </div>
@@ -83,7 +96,7 @@ export default function AdminLoginPage() {
             <div>
               <label
                 htmlFor="password"
-                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-zinc-400"
+                className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400"
               >
                 Senha
               </label>
@@ -96,7 +109,7 @@ export default function AdminLoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full min-h-[48px] rounded-xl border border-[#27272F] bg-[#09090B] pl-10 pr-4 text-sm text-white placeholder:text-zinc-500 focus:border-[#E5A93B] focus:outline-none"
+                  className="w-full min-h-[48px] rounded-xl border border-[#242428] bg-[#18181B] pl-10 pr-4 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
                 />
               </div>
             </div>
@@ -104,7 +117,7 @@ export default function AdminLoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#E5A93B] px-5 py-3 text-sm font-extrabold text-[#09090B] transition hover:bg-[#D4982C] disabled:opacity-50"
+              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#FAFAFA] px-5 py-3 text-sm font-bold text-[#09090B] transition hover:bg-[#E4E4E7] disabled:opacity-50"
             >
               {loading ? (
                 <>
@@ -121,7 +134,7 @@ export default function AdminLoginPage() {
         <div className="text-center">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-[#E5A93B] transition"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 hover:text-white transition"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Voltar para a página de agendamentos

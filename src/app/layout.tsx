@@ -12,13 +12,13 @@ export const metadata: Metadata = {
     title: "MK duCorte",
   },
   icons: {
-    icon: "/icons/icon-192.svg",
-    apple: "/icons/icon-192.svg",
+    icon: "/logo-mk.jpg",
+    apple: "/logo-mk.jpg",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#09090B",
+  themeColor: "#070708",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
@@ -31,7 +31,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR" className="dark">
-      <body className="min-h-screen bg-[#09090B] text-zinc-100 antialiased selection:bg-[#E5A93B]/30 selection:text-[#E5A93B]">
+      <body className="min-h-screen bg-[#070708] text-zinc-100 antialiased selection:bg-white/20 selection:text-white">
         {children}
       </body>
     </html>

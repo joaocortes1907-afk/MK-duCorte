@@ -109,7 +109,10 @@ export function ServicesClient() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold text-white">Serviços</h1>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
+            Catálogo
+          </p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-white">Serviços</h1>
           <p className="text-xs text-zinc-400">
             Altere preços, durações ou pause serviços sem afetar o histórico financeiro passado.
           </p>
@@ -117,7 +120,7 @@ export function ServicesClient() {
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#E5A93B] px-4 text-sm font-bold text-[#09090B] hover:bg-[#D4982C]"
+          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#FAFAFA] px-4 text-sm font-bold text-[#09090B] transition hover:bg-[#E4E4E7]"
         >
           <Plus className="h-4 w-4" />
           Novo Serviço
@@ -125,8 +128,8 @@ export function ServicesClient() {
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#27272F] bg-[#141418] py-16 text-sm text-zinc-400">
-          <Loader2 className="h-5 w-5 animate-spin text-[#E5A93B]" />
+        <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#242428] bg-[#111113] py-16 text-sm text-zinc-400">
+          <Loader2 className="h-5 w-5 animate-spin text-white" />
           Carregando serviços...
         </div>
       ) : (
@@ -136,15 +139,15 @@ export function ServicesClient() {
               key={s.id}
               className={`rounded-2xl border p-4 flex items-center justify-between gap-4 transition ${
                 s.isActive
-                  ? "border-[#27272F] bg-[#141418]"
-                  : "border-[#27272F]/60 bg-[#141418]/50 opacity-65"
+                  ? "border-[#242428] bg-[#111113] hover:border-[#3A3A42]"
+                  : "border-[#242428]/60 bg-[#111113]/50 opacity-60"
               }`}
             >
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="font-bold text-white">{s.name}</h2>
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                       s.isActive
                         ? "bg-[#22C55E]/15 text-[#22C55E]"
                         : "bg-zinc-800 text-zinc-400"
@@ -153,13 +156,13 @@ export function ServicesClient() {
                     {s.isActive ? "Ativo" : "Pausado"}
                   </span>
                 </div>
-                <p className="mt-1 flex items-center gap-2 text-xs text-zinc-400">
-                  <span className="font-bold text-[#E5A93B] text-sm">
+                <p className="mt-1 flex items-center gap-2 text-xs text-zinc-400 tabular-nums">
+                  <span className="font-bold text-white text-sm">
                     {formatCurrencyBRL(s.priceCents)}
                   </span>
-                  <span>·</span>
+                  <span className="text-zinc-600">·</span>
                   <span className="inline-flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5" />
+                    <Clock className="h-3.5 w-3.5 text-zinc-500" />
                     {formatDurationMin(s.durationMin)}
                   </span>
                 </p>
@@ -170,7 +173,7 @@ export function ServicesClient() {
                   type="button"
                   onClick={() => openEdit(s)}
                   title="Editar serviço"
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#27272F] bg-[#09090B] text-zinc-300 hover:border-[#E5A93B]"
+                  className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#242428] bg-[#18181B] text-zinc-300 transition hover:border-[#3A3A42] hover:text-white"
                 >
                   <Pencil className="h-4 w-4" />
                 </button>
@@ -178,7 +181,7 @@ export function ServicesClient() {
                   type="button"
                   onClick={() => toggleActive(s)}
                   title={s.isActive ? "Pausar serviço" : "Ativar serviço"}
-                  className={`flex h-10 w-10 items-center justify-center rounded-xl border transition ${
+                  className={`flex h-11 w-11 items-center justify-center rounded-xl border transition ${
                     s.isActive
                       ? "border-[#EF4444]/40 bg-[#EF4444]/10 text-[#EF4444] hover:bg-[#EF4444]/20"
                       : "border-[#22C55E]/40 bg-[#22C55E]/10 text-[#22C55E] hover:bg-[#22C55E]/20"
@@ -193,13 +196,17 @@ export function ServicesClient() {
       )}
 
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-[#27272F] bg-[#141418] p-5 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white">
                 {editingId ? "Editar Serviço" : "Novo Serviço"}
               </h2>
-              <button type="button" onClick={() => setShowModal(false)} className="text-zinc-400 hover:text-white">
+              <button
+                type="button"
+                onClick={() => setShowModal(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-[#18181B] hover:text-white"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -210,34 +217,40 @@ export function ServicesClient() {
             )}
             <form onSubmit={handleSave} className="space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs text-zinc-400">Nome do Serviço</label>
+                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Nome do Serviço
+                </label>
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Ex: Corte Degradê"
-                  className="w-full min-h-[44px] rounded-xl border border-[#27272F] bg-[#09090B] px-3 text-sm text-white"
+                  className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs text-zinc-400">Valor (R$)</label>
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Valor (R$)
+                  </label>
                   <input
                     type="text"
                     required
                     value={priceStr}
                     onChange={(e) => setPriceStr(e.target.value)}
                     placeholder="40,00"
-                    className="w-full min-h-[44px] rounded-xl border border-[#27272F] bg-[#09090B] px-3 text-sm text-white"
+                    className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white tabular-nums placeholder:text-zinc-500 focus:border-white focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs text-zinc-400">Duração (min)</label>
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Duração (min)
+                  </label>
                   <select
                     value={durationMin}
                     onChange={(e) => setDurationMin(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#27272F] bg-[#09090B] px-3 text-sm text-white"
+                    className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white focus:border-white focus:outline-none"
                   >
                     {[15, 30, 45, 60, 75, 90, 120].map((m) => (
                       <option key={m} value={m}>
@@ -250,7 +263,7 @@ export function ServicesClient() {
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full min-h-[46px] rounded-xl bg-[#E5A93B] text-sm font-bold text-[#09090B] hover:bg-[#D4982C] disabled:opacity-50"
+                className="w-full min-h-[46px] rounded-xl bg-[#FAFAFA] text-sm font-bold text-[#09090B] transition hover:bg-[#E4E4E7] disabled:opacity-50"
               >
                 {saving ? "Salvando..." : "Salvar Serviço"}
               </button>

@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
-  <rect width="192" height="192" rx="40" fill="#09090B"/>
-  <rect x="10" y="10" width="172" height="172" rx="32" fill="#141418" stroke="#E5A93B" stroke-width="4"/>
-  <circle cx="152" cy="40" r="10" fill="#8B5CF6"/>
-  <text x="96" y="114" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="68" font-weight="800" fill="#E5A93B" letter-spacing="-2">MK</text>
+  <rect width="192" height="192" rx="40" fill="#070708"/>
+  <rect x="10" y="10" width="172" height="172" rx="32" fill="#111113" stroke="#FAFAFA" stroke-width="3" stroke-opacity="0.25"/>
+  <text x="96" y="114" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="68" font-weight="800" fill="#FAFAFA" letter-spacing="-2">MK</text>
   <text x="96" y="146" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="600" fill="#A1A1AA" letter-spacing="3">DUCORTE</text>
 </svg>

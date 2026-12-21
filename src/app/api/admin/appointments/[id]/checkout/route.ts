@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { checkoutSchema } from "@/lib/validators";
+import { applyCheckoutDiscount, CheckoutDiscountError } from "@/lib/finance";
 
 export async function POST(
   request: NextRequest,
@@ -55,8 +56,22 @@ export async function POST(
       );
     }
 
-    const totalCents = selectedServices.reduce((acc, s) => acc + s.priceCents, 0);
+    const subtotalCents = selectedServices.reduce((acc, s) => acc + s.priceCents, 0);
     const totalDurationMin = selectedServices.reduce((acc, s) => acc + s.durationMin, 0);
+
+    let discountResult;
+    try {
+      discountResult = applyCheckoutDiscount(subtotalCents, parsed.data.discountCents);
+    } catch (err) {
+      if (err instanceof CheckoutDiscountError) {
+        return NextResponse.json({ error: err.message }, { status: 400 });
+      }
+      throw err;
+    }
+
+    const { discountCents, totalCents } = discountResult;
+    const discountNote =
+      discountCents > 0 ? (parsed.data.discountNote?.trim() || null) : null;
     const paidAt = new Date();
 
     const updated = await prisma.$transaction(async (tx) => {
@@ -69,6 +84,8 @@ export async function POST(
           paymentMethod: parsed.data.paymentMethod,
           paidAt,
           totalCents,
+          discountCents,
+          discountNote,
           totalDurationMin,
           services: {
             create: selectedServices.map((s) => ({

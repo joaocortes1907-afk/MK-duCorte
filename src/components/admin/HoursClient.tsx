@@ -76,8 +76,8 @@ export function HoursClient() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#27272F] bg-[#141418] py-16 text-sm text-zinc-400">
-        <Loader2 className="h-5 w-5 animate-spin text-[#E5A93B]" />
+      <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#242428] bg-[#111113] py-16 text-sm text-zinc-400">
+        <Loader2 className="h-5 w-5 animate-spin text-white" />
         Carregando horários...
       </div>
     );
@@ -92,7 +92,10 @@ export function HoursClient() {
     <form onSubmit={handleSave} className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold text-white">Horários e Regras</h1>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
+            Configurações
+          </p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-white">Horários e Regras</h1>
           <p className="text-xs text-zinc-400">
             Configure o expediente semanal (fuso Palmas/TO), intervalo de almoço e janela de cancelamento.
           </p>
@@ -100,7 +103,7 @@ export function HoursClient() {
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#E5A93B] px-5 text-sm font-bold text-[#09090B] hover:bg-[#D4982C] disabled:opacity-50"
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#FAFAFA] px-5 text-sm font-bold text-[#09090B] transition hover:bg-[#E4E4E7] disabled:opacity-50"
         >
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           Salvar Alterações
@@ -115,13 +118,15 @@ export function HoursClient() {
       )}
 
       {/* Weekly Schedule */}
-      <section className="rounded-2xl border border-[#27272F] bg-[#141418] p-5 space-y-3">
-        <h2 className="text-base font-bold text-white">Expediente Semanal</h2>
+      <section className="rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-3">
+        <h2 className="text-xs font-bold uppercase tracking-widest text-zinc-400">
+          Expediente Semanal
+        </h2>
         <div className="space-y-3">
           {orderedDays.map((row) => (
             <div
               key={row.dayOfWeek}
-              className="rounded-xl border border-[#27272F] bg-[#09090B] p-4 space-y-3"
+              className="rounded-xl border border-[#242428] bg-[#18181B] p-4 space-y-3"
             >
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-white">{DAY_NAMES_PT[row.dayOfWeek]}</span>
@@ -130,7 +135,7 @@ export function HoursClient() {
                     type="checkbox"
                     checked={row.isOpen}
                     onChange={(e) => updateRow(row.dayOfWeek, { isOpen: e.target.checked })}
-                    className="h-4 w-4 accent-[#E5A93B]"
+                    className="h-4 w-4 accent-[#22C55E]"
                   />
                   <span className={row.isOpen ? "text-[#22C55E]" : "text-zinc-500"}>
                     {row.isOpen ? "Aberto" : "Fechado"}
@@ -146,7 +151,7 @@ export function HoursClient() {
                       type="time"
                       value={row.openTime}
                       onChange={(e) => updateRow(row.dayOfWeek, { openTime: e.target.value })}
-                      className="w-full min-h-[42px] rounded-lg border border-[#27272F] bg-[#141418] px-2.5 text-sm text-white"
+                      className="w-full min-h-[42px] rounded-lg border border-[#242428] bg-[#111113] px-2.5 text-sm text-white tabular-nums focus:border-white focus:outline-none"
                     />
                   </div>
                   <div>
@@ -157,7 +162,7 @@ export function HoursClient() {
                       onChange={(e) =>
                         updateRow(row.dayOfWeek, { lunchStart: e.target.value || null })
                       }
-                      className="w-full min-h-[42px] rounded-lg border border-[#27272F] bg-[#141418] px-2.5 text-sm text-white"
+                      className="w-full min-h-[42px] rounded-lg border border-[#242428] bg-[#111113] px-2.5 text-sm text-white tabular-nums focus:border-white focus:outline-none"
                     />
                   </div>
                   <div>
@@ -168,7 +173,7 @@ export function HoursClient() {
                       onChange={(e) =>
                         updateRow(row.dayOfWeek, { lunchEnd: e.target.value || null })
                       }
-                      className="w-full min-h-[42px] rounded-lg border border-[#27272F] bg-[#141418] px-2.5 text-sm text-white"
+                      className="w-full min-h-[42px] rounded-lg border border-[#242428] bg-[#111113] px-2.5 text-sm text-white tabular-nums focus:border-white focus:outline-none"
                     />
                   </div>
                   <div>
@@ -177,7 +182,7 @@ export function HoursClient() {
                       type="time"
                       value={row.closeTime}
                       onChange={(e) => updateRow(row.dayOfWeek, { closeTime: e.target.value })}
-                      className="w-full min-h-[42px] rounded-lg border border-[#27272F] bg-[#141418] px-2.5 text-sm text-white"
+                      className="w-full min-h-[42px] rounded-lg border border-[#242428] bg-[#111113] px-2.5 text-sm text-white tabular-nums focus:border-white focus:outline-none"
                     />
                   </div>
                 </div>
@@ -189,7 +194,7 @@ export function HoursClient() {
 
       {/* Policies & Emergency */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <section className="rounded-2xl border border-[#27272F] bg-[#141418] p-5 space-y-3">
+        <section className="rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-3">
           <h2 className="text-base font-bold text-white">Política de Cancelamento Online</h2>
           <p className="text-xs text-zinc-400">
             Prazo mínimo de antecedência para o cliente cancelar pelo site. Abaixo disso, ele é
@@ -198,7 +203,7 @@ export function HoursClient() {
           <select
             value={minCancelNoticeMin}
             onChange={(e) => setMinCancelNoticeMin(Number(e.target.value))}
-            className="w-full min-h-[44px] rounded-xl border border-[#27272F] bg-[#09090B] px-3 text-sm text-white"
+            className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white focus:border-white focus:outline-none"
           >
             <option value={60}>1 hora antes (60 min)</option>
             <option value={120}>2 horas antes (120 min — Padrão)</option>
@@ -208,7 +213,7 @@ export function HoursClient() {
           </select>
         </section>
 
-        <section className="rounded-2xl border border-[#EF4444]/30 bg-[#141418] p-5 space-y-3">
+        <section className="rounded-2xl border border-[#EF4444]/30 bg-[#111113] p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-base font-bold text-white">
               <ShieldAlert className="h-4 w-4 text-[#EF4444]" />
@@ -231,7 +236,7 @@ export function HoursClient() {
             value={emergencyReason}
             onChange={(e) => setEmergencyReason(e.target.value)}
             placeholder="Motivo opcional exibido no site..."
-            className="w-full min-h-[44px] rounded-xl border border-[#27272F] bg-[#09090B] px-3 text-sm text-white"
+            className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
           />
         </section>
       </div>
