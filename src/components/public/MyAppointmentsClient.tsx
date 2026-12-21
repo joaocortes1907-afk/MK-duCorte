@@ -199,7 +199,17 @@ export function MyAppointmentsClient({
   };
 
   return (
-    <div className="min-h-screen bg-[#070708] pb-12">
+    <div className="relative min-h-screen bg-[#070708] pb-12">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden"
+      >
+        <img
+          src="/logo-mk.jpg"
+          alt=""
+          className="h-[340px] w-[340px] select-none object-contain opacity-[0.07] mix-blend-lighten blur-[0.4px] sm:h-[460px] sm:w-[460px]"
+        />
+      </div>
       <header className="sticky top-0 z-30 border-b border-[#242428] bg-[#070708]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-3 py-3 sm:px-4 sm:py-3.5">
           <Link href="/" className="shrink-0">
@@ -216,9 +226,9 @@ export function MyAppointmentsClient({
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 pt-6 space-y-6">
+      <main className="relative z-10 mx-auto max-w-3xl px-4 pt-6 space-y-6">
         {/* Manual Lookup Card */}
-        <section className="rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4">
+        <section className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 space-y-4">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
               Consulta Rápida

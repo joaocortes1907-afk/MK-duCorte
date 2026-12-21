@@ -652,7 +652,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
 
       {/* Appointments Timeline */}
       {loading ? (
-        <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#242428] bg-[#111113] py-16 text-sm text-zinc-400">
+        <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#242428] bg-[#111113]/75 py-16 text-sm text-zinc-400">
           <Loader2 className="h-5 w-5 animate-spin text-white" />
           Carregando agenda...
         </div>
@@ -668,7 +668,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
           {filteredAppointments.map((appt) => (
             <article
               key={appt.id}
-              className="rounded-2xl border border-[#242428] bg-[#111113] p-4 sm:p-5 space-y-3.5"
+              className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-4 sm:p-5 space-y-3.5"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-3">

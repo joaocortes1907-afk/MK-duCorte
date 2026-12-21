@@ -76,7 +76,7 @@ export function HoursClient() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#242428] bg-[#111113] py-16 text-sm text-zinc-400">
+      <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#242428] bg-[#111113]/75 py-16 text-sm text-zinc-400">
         <Loader2 className="h-5 w-5 animate-spin text-white" />
         Carregando horários...
       </div>
@@ -118,7 +118,7 @@ export function HoursClient() {
       )}
 
       {/* Weekly Schedule */}
-      <section className="rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-3">
+      <section className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 space-y-3">
         <h2 className="text-xs font-bold uppercase tracking-widest text-zinc-400">
           Expediente Semanal
         </h2>
@@ -194,7 +194,7 @@ export function HoursClient() {
 
       {/* Policies & Emergency */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <section className="rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-3">
+        <section className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 space-y-3">
           <h2 className="text-base font-bold text-white">Política de Cancelamento Online</h2>
           <p className="text-xs text-zinc-400">
             Prazo mínimo de antecedência para o cliente cancelar pelo site. Abaixo disso, ele é

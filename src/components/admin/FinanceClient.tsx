@@ -200,7 +200,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
       </div>
 
       {/* Period Filters & Navigation */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#242428] bg-[#111113] p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border border-[#242428] bg-[#111113]/75 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="inline-flex rounded-xl border border-[#242428] bg-[#18181B] p-1">
           {(
             [
@@ -254,7 +254,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
       </div>
 
       {loading || !data ? (
-        <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#242428] bg-[#111113] py-20 text-sm text-zinc-400">
+        <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#242428] bg-[#111113]/75 py-20 text-sm text-zinc-400">
           <Loader2 className="h-5 w-5 animate-spin text-white" />
           Calculando indicadores...
         </div>
@@ -262,7 +262,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
         <>
           {/* KPI Cards */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="rounded-2xl border border-[#242428] bg-[#111113] p-4 space-y-1.5">
+            <div className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-4 space-y-1.5">
               <div className="flex items-center justify-between text-xs text-zinc-400">
                 <span>Lucro Líquido</span>
                 <Wallet className="h-4 w-4 text-[#22C55E]" />
@@ -276,7 +276,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#242428] bg-[#111113] p-4 space-y-1.5">
+            <div className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-4 space-y-1.5">
               <div className="flex items-center justify-between text-xs text-zinc-400">
                 <span>Faturamento Bruto</span>
                 <TrendingUp className="h-4 w-4 text-white" />
@@ -286,7 +286,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#242428] bg-[#111113] p-4 space-y-1.5">
+            <div className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-4 space-y-1.5">
               <div className="flex items-center justify-between text-xs text-zinc-400">
                 <span>Despesas</span>
                 <TrendingDown className="h-4 w-4 text-[#EF4444]" />
@@ -296,7 +296,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#242428] bg-[#111113] p-4 space-y-1.5">
+            <div className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-4 space-y-1.5">
               <div className="flex items-center justify-between text-xs text-zinc-400">
                 <span>Atendimentos</span>
                 <Scissors className="h-4 w-4 text-zinc-300" />
@@ -306,7 +306,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#242428] bg-[#111113] p-4 space-y-1.5">
+            <div className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-4 space-y-1.5">
               <div className="flex items-center justify-between text-xs text-zinc-400">
                 <span>Ticket Médio</span>
                 <Receipt className="h-4 w-4 text-zinc-400" />
@@ -319,7 +319,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
 
           {/* Chart & Payment Breakdown */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <section className="lg:col-span-8 rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4">
+            <section className="lg:col-span-8 rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 space-y-4">
               <div>
                 <h2 className="text-base font-bold text-white">Evolução no Período</h2>
                 <p className="text-xs text-zinc-400">
@@ -357,7 +357,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
               </div>
             </section>
 
-            <section className="lg:col-span-4 rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4">
+            <section className="lg:col-span-4 rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 space-y-4">
               <div>
                 <h2 className="text-base font-bold text-white">Métodos de Pagamento</h2>
                 <p className="text-xs text-zinc-400">Distribuição do faturamento concluído.</p>
@@ -389,7 +389,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
           </div>
 
           {/* Expenses Table / List */}
-          <section className="rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4">
+          <section className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-white">
                 Despesas do Período ({data.expenses.length})
@@ -443,7 +443,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
       {/* Modal: Nova / Editar Despesa */}
       {showExpenseModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4">
+          <div className="w-full max-w-md rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white">
                 {editingExpenseId ? "Editar Despesa" : "Lançar Despesa"}

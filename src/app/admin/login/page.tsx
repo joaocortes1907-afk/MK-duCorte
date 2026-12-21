@@ -37,8 +37,14 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#070708] flex flex-col items-center justify-center px-4 py-10">
-      <div className="w-full max-w-md space-y-6">
+    <div className="relative min-h-screen overflow-hidden bg-[#070708] flex flex-col items-center justify-center px-4 py-10">
+      <img
+        src="/logo-mk.jpg"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none select-none absolute left-1/2 top-1/2 h-[520px] w-[520px] max-w-none -translate-x-1/2 -translate-y-1/2 object-contain opacity-[0.055] mix-blend-lighten blur-[1px]"
+      />
+      <div className="relative z-10 w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center gap-3">
           <div className="h-20 w-20 overflow-hidden rounded-2xl border border-[#2A2A30] bg-black">
             <img

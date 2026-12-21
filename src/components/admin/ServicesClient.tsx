@@ -128,7 +128,7 @@ export function ServicesClient() {
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#242428] bg-[#111113] py-16 text-sm text-zinc-400">
+        <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#242428] bg-[#111113]/75 py-16 text-sm text-zinc-400">
           <Loader2 className="h-5 w-5 animate-spin text-white" />
           Carregando serviços...
         </div>
@@ -197,7 +197,7 @@ export function ServicesClient() {
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4">
+          <div className="w-full max-w-md rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white">
                 {editingId ? "Editar Serviço" : "Novo Serviço"}

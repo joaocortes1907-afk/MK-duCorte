@@ -307,7 +307,18 @@ export function BookingClient({
   );
 
   return (
-    <div className="min-h-screen bg-[#070708] pb-28 lg:pb-12">
+    <div className="relative min-h-screen bg-[#070708] pb-28 lg:pb-12">
+      {/* Fixed Subtle Brand Watermark */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden"
+      >
+        <img
+          src="/logo-mk.jpg"
+          alt=""
+          className="h-[340px] w-[340px] select-none object-contain opacity-[0.08] mix-blend-lighten blur-[0.4px] sm:h-[480px] sm:w-[480px]"
+        />
+      </div>
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 border-b border-[#242428] bg-[#070708]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:px-4 sm:py-3.5">
@@ -360,12 +371,12 @@ export function BookingClient({
         </div>
       )}
 
-      <main className="mx-auto max-w-6xl px-4 pt-6">
+      <main className="relative z-10 mx-auto max-w-6xl px-4 pt-6">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* LEFT / MAIN COLUMN: Booking Flow */}
           <div className="lg:col-span-8 space-y-6">
             {/* Hero Brand Card */}
-            <section className="rounded-2xl border border-[#242428] bg-[#111113] p-5 sm:p-6">
+            <section className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 sm:p-6">
               <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex items-start gap-4">
                   <div className="h-16 w-16 sm:h-20 sm:w-20 shrink-0 overflow-hidden rounded-2xl border border-[#2A2A30] bg-black">
@@ -434,7 +445,7 @@ export function BookingClient({
 
             {/* CONFIRMED STATE */}
             {confirmed ? (
-              <section className="rounded-2xl border border-[#22C55E]/40 bg-[#111113] p-6 space-y-6">
+              <section className="rounded-2xl border border-[#22C55E]/40 bg-[#111113]/75 p-6 space-y-6">
                 <div className="flex flex-col items-center text-center space-y-3">
                   <div className="flex h-16 w-16 items-center justify-center rounded-full border border-[#22C55E]/30 bg-[#22C55E]/15 text-[#22C55E]">
                     <Check className="h-8 w-8" />
@@ -557,7 +568,7 @@ export function BookingClient({
 
                 {/* STEP 1: SERVICES */}
                 {step === 1 && (
-                  <section className="rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4">
+                  <section className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 space-y-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div>
                         <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
@@ -675,7 +686,7 @@ export function BookingClient({
 
                 {/* STEP 2: DATE & TIME */}
                 {step === 2 && (
-                  <section className="rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-5">
+                  <section className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 space-y-5">
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
@@ -803,7 +814,7 @@ export function BookingClient({
 
                 {/* STEP 3: CONFIRMATION */}
                 {step === 3 && (
-                  <section className="rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-5">
+                  <section className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 space-y-5">
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
@@ -931,7 +942,7 @@ export function BookingClient({
 
           {/* RIGHT COLUMN: Shop Info Sidebar */}
           <aside className="lg:col-span-4 space-y-4">
-            <div className="rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-5 lg:sticky lg:top-24">
+            <div className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 space-y-5 lg:sticky lg:top-24">
               {/* Expediente */}
               <div>
                 <h3 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-zinc-300">
