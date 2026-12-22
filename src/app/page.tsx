@@ -35,13 +35,13 @@ export default async function HomePage() {
       settings?.paymentMethods ?? "Pix,Cartão de Crédito,Cartão de Débito,Dinheiro"
     )
       .split(",")
-      .map((s) => s.trim())
+      .map((s: string) => s.trim())
       .filter(Boolean),
     amenitiesList: (
       settings?.amenities ?? "Wi-Fi,Estacionamento,Acessibilidade,Atende crianças"
     )
       .split(",")
-      .map((s) => s.trim())
+      .map((s: string) => s.trim())
       .filter(Boolean),
   };
 

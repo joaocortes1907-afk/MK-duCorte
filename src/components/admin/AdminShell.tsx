@@ -34,19 +34,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="relative min-h-screen bg-[#070708] text-zinc-100 flex flex-col lg:flex-row">
-      {/* Fixed Subtle Brand Watermark */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 flex items-center justify-center overflow-hidden lg:left-64"
-      >
-        <img
-          src="/logo-mk.jpg"
-          alt=""
-          className="h-[340px] w-[340px] select-none object-contain opacity-[0.07] mix-blend-lighten blur-[0.4px] sm:h-[460px] sm:w-[460px]"
-        />
-      </div>
-
+    <div className="relative z-10 min-h-screen bg-transparent text-zinc-100 flex flex-col lg:flex-row">
       {/* Desktop Fixed Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 lg:z-20 border-r border-[#242428] bg-[#111113]">
         <div className="p-5 border-b border-[#242428]">
