@@ -214,8 +214,8 @@ export function ClientProfileClient() {
       : Math.min(100, Math.round((loyaltyRemainder / loyaltyCycleGoal) * 100));
 
   return (
-    <div className="relative z-10 min-h-screen bg-transparent pb-16">
-      <header className="sticky top-0 z-30 border-b border-[#242428] bg-[#070708]/95 backdrop-blur-md">
+    <div className="mk-app relative z-10 min-h-screen bg-transparent pb-16">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-black/80 backdrop-blur-md">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-3 py-3 sm:px-4 sm:py-3.5">
           <Link href="/" className="shrink-0">
             <BrandMark size="sm" subtitle="Minha Conta" />
@@ -223,16 +223,16 @@ export function ClientProfileClient() {
           <div className="flex items-center gap-2">
             <Link
               href="/meus-agendamentos"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#242428] bg-[#111113] px-3 text-xs font-semibold text-zinc-200 transition hover:border-[#3A3A42] hover:text-white"
+              className="mk-pill-nav inline-flex min-h-[42px] items-center gap-1.5 px-3.5 text-xs font-semibold uppercase tracking-wider"
             >
-              <CalendarCheck className="h-4 w-4 text-zinc-300" />
+              <CalendarCheck className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Agendamentos</span>
             </Link>
             <Link
               href="/"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#242428] bg-[#111113] px-3 text-xs font-semibold text-zinc-200 transition hover:border-[#3A3A42] hover:text-white"
+              className="mk-pill-nav inline-flex min-h-[42px] items-center gap-1.5 px-3.5 text-xs font-semibold uppercase tracking-wider"
             >
-              <ArrowLeft className="h-4 w-4 text-zinc-300" />
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               Agendar
             </Link>
           </div>
@@ -241,40 +241,40 @@ export function ClientProfileClient() {
 
       <main className="relative z-10 mx-auto max-w-2xl px-4 pt-6 space-y-6">
         {loading ? (
-          <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#242428] bg-[#111113]/75 py-16 text-sm text-zinc-400">
-            <Loader2 className="h-5 w-5 animate-spin text-white" />
+          <div className="mk-card-glass flex items-center justify-center gap-2 rounded-2xl border py-16 text-sm text-zinc-300">
+            <Loader2 className="h-5 w-5 animate-spin text-[#f2b632]" aria-hidden="true" />
             Carregando...
           </div>
         ) : !client ? (
           /* LOGIN / REGISTER CARD */
-          <section className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-6 space-y-5">
+          <section className="mk-card-glass mk-card-beam rounded-2xl border p-6 space-y-5">
             <div className="space-y-1">
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f2b632]">
                 Programa de Fidelidade
               </p>
-              <h1 className="text-xl font-extrabold tracking-tight text-white">
-                Clube MK duCorte
+              <h1 className="text-2xl font-bold tracking-tight text-white">
+                Clube <span className="mk-gold-text">MK duCorte</span>
               </h1>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-zinc-300">
                 Crie sua conta ou entre para acumular pontos a cada atendimento concluído (1 ponto por
                 R$ 1,00).
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-[#242428] bg-[#18181B] p-1">
+            <div className="grid grid-cols-2 gap-1.5 rounded-full border border-white/15 bg-black/70 p-1">
               <button
                 type="button"
                 onClick={() => {
                   setAuthTab("login");
                   setAuthError(null);
                 }}
-                className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition ${
+                className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-full text-xs font-bold uppercase tracking-wider transition ${
                   authTab === "login"
-                    ? "bg-[#FAFAFA] text-[#09090B]"
+                    ? "bg-[#f2b632] text-black shadow-[0_0_16px_rgba(242,182,50,0.3)]"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
-                <LogIn className="h-3.5 w-3.5" />
+                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
                 Entrar
               </button>
               <button
@@ -283,13 +283,13 @@ export function ClientProfileClient() {
                   setAuthTab("register");
                   setAuthError(null);
                 }}
-                className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition ${
+                className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-full text-xs font-bold uppercase tracking-wider transition ${
                   authTab === "register"
-                    ? "bg-[#FAFAFA] text-[#09090B]"
+                    ? "bg-[#f2b632] text-black shadow-[0_0_16px_rgba(242,182,50,0.3)]"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
-                <UserPlus className="h-3.5 w-3.5" />
+                <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
                 Criar Conta
               </button>
             </div>
@@ -331,7 +331,7 @@ export function ClientProfileClient() {
                 <button
                   type="submit"
                   disabled={authSubmitting}
-                  className="w-full min-h-[48px] rounded-xl bg-[#FAFAFA] text-sm font-bold text-[#09090B] transition hover:bg-[#E4E4E7] disabled:opacity-50"
+                  className="mk-btn-gold w-full min-h-[48px] rounded-full text-xs font-bold uppercase tracking-wider disabled:opacity-50"
                 >
                   {authSubmitting ? "Entrando..." : "Entrar na Minha Conta"}
                 </button>
@@ -395,7 +395,7 @@ export function ClientProfileClient() {
                 <button
                   type="submit"
                   disabled={authSubmitting}
-                  className="w-full min-h-[48px] rounded-xl bg-[#FAFAFA] text-sm font-bold text-[#09090B] transition hover:bg-[#E4E4E7] disabled:opacity-50"
+                  className="mk-btn-gold w-full min-h-[48px] rounded-full text-xs font-bold uppercase tracking-wider disabled:opacity-50"
                 >
                   {authSubmitting ? "Criando conta..." : "Criar Conta e Acumular Pontos"}
                 </button>
@@ -414,69 +414,69 @@ export function ClientProfileClient() {
 
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f2b632]">
                   Membro MK duCorte
                 </p>
-                <h1 className="text-2xl font-extrabold tracking-tight text-white">{client.name}</h1>
+                <h1 className="text-3xl font-bold tracking-tight text-white">{client.name}</h1>
               </div>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#242428] bg-[#111113] px-3.5 text-xs font-semibold text-zinc-400 transition hover:border-[#3A3A42] hover:text-white"
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-white/15 bg-black/70 px-4 text-xs font-semibold text-zinc-300 transition hover:border-[#f2b632] hover:text-white"
               >
-                <LogOut className="h-3.5 w-3.5" />
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 Sair
               </button>
             </div>
 
             {/* Editorial Loyalty Card */}
-            <section className="rounded-2xl border border-[#3A3A42] bg-[#111113] p-5 space-y-4">
+            <section className="mk-card-glass mk-card-beam rounded-2xl border border-[#f2b632]/35 p-5 space-y-4">
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-1">
-                  <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-400">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f2b632]">
                     Cartão Fidelidade
                   </p>
                   <div className="flex items-baseline gap-2 tabular-nums">
-                    <span className="text-4xl font-black tracking-tight text-white">
+                    <span className="mk-gold-text text-5xl font-extrabold tracking-tight">
                       {client.loyaltyPoints}
                     </span>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
                       pontos
                     </span>
                   </div>
                 </div>
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#242428] bg-[#18181B] text-white">
-                  <Award className="h-5 w-5" />
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#f2b632]/40 bg-[#f2b632]/10 text-[#f2b632]">
+                  <Award className="h-6 w-6" aria-hidden="true" />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] text-zinc-400 tabular-nums">
+                <div className="flex items-center justify-between text-[11px] text-zinc-300 tabular-nums">
                   <span>Progresso do ciclo atual</span>
-                  <span className="font-semibold text-zinc-200">{loyaltyProgressPct}%</span>
+                  <span className="font-bold text-[#f2b632]">{loyaltyProgressPct}%</span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-[#18181B]">
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-black/80 border border-white/10">
                   <div
-                    className="h-full rounded-full bg-[#FAFAFA] transition-all"
+                    className="h-full rounded-full bg-gradient-to-r from-[#d49217] via-[#f2b632] to-[#ffe799] transition-all duration-500"
                     style={{ width: `${loyaltyProgressPct}%` }}
                   />
                 </div>
-                <p className="text-[11px] text-zinc-500">
+                <p className="text-[11px] text-zinc-400">
                   Você ganha 1 ponto a cada R$ 1,00 em atendimentos concluídos.
                 </p>
               </div>
             </section>
 
             {/* Suas Informações */}
-            <section className="rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4">
-              <h2 className="text-xs font-bold uppercase tracking-widest text-zinc-400">
+            <section className="mk-card-glass rounded-2xl border p-5 space-y-4">
+              <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-[#f2b632]">
                 Suas informações
               </h2>
 
               <div className="space-y-3.5">
                 <div className="flex items-center gap-3.5">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#242428] bg-[#18181B] text-zinc-300">
-                    <Phone className="h-4 w-4" />
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#f2b632]/30 bg-[#f2b632]/10 text-[#f2b632]">
+                    <Phone className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <div>
                     <p className="text-xs text-zinc-400">Celular</p>
@@ -487,8 +487,8 @@ export function ClientProfileClient() {
                 </div>
 
                 <div className="flex items-center gap-3.5">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#242428] bg-[#18181B] text-zinc-300">
-                    <Mail className="h-4 w-4" />
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#f2b632]/30 bg-[#f2b632]/10 text-[#f2b632]">
+                    <Mail className="h-4 w-4" aria-hidden="true" />
                   </div>
                   <div>
                     <p className="text-xs text-zinc-400">E-mail</p>
@@ -503,9 +503,9 @@ export function ClientProfileClient() {
               <button
                 type="button"
                 onClick={openEdit}
-                className="w-full min-h-[48px] flex items-center justify-center gap-2 rounded-xl border border-[#242428] bg-[#111113] text-sm font-semibold text-white transition hover:border-[#3A3A42] hover:bg-[#18181B]"
+                className="mk-card-glass w-full min-h-[48px] flex items-center justify-center gap-2 rounded-xl border text-sm font-semibold text-white transition hover:border-[#f2b632] hover:text-[#f2b632]"
               >
-                <Pencil className="h-4 w-4 text-zinc-300" />
+                <Pencil className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
                 Editar perfil
               </button>
 
@@ -515,25 +515,25 @@ export function ClientProfileClient() {
                   setPasswordError(null);
                   setShowPasswordModal(true);
                 }}
-                className="w-full min-h-[48px] flex items-center justify-center gap-2 rounded-xl border border-[#242428] bg-[#111113] text-sm font-semibold text-white transition hover:border-[#3A3A42] hover:bg-[#18181B]"
+                className="mk-card-glass w-full min-h-[48px] flex items-center justify-center gap-2 rounded-xl border text-sm font-semibold text-white transition hover:border-[#f2b632] hover:text-[#f2b632]"
               >
-                <Lock className="h-4 w-4 text-zinc-300" />
+                <Lock className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
                 Alterar senha
               </button>
 
               <button
                 type="button"
                 onClick={handleDeleteAccount}
-                className="w-full min-h-[48px] flex items-center justify-center gap-2 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 text-sm font-semibold text-[#EF4444] transition hover:bg-[#EF4444]/20"
+                className="w-full min-h-[48px] flex items-center justify-center gap-2 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 backdrop-blur-md text-sm font-semibold text-[#EF4444] transition hover:bg-[#EF4444]/20"
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
                 Excluir conta
               </button>
             </div>
 
             {/* Loyalty History */}
-            <section className="rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-3">
-              <h2 className="text-xs font-bold uppercase tracking-widest text-zinc-400">
+            <section className="mk-card-glass rounded-2xl border p-5 space-y-3">
+              <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-[#f2b632]">
                 Histórico de Pontos
               </h2>
               {client.loyaltyTransactions.length === 0 ? (
@@ -626,7 +626,7 @@ export function ClientProfileClient() {
               <button
                 type="submit"
                 disabled={editSaving}
-                className="w-full min-h-[46px] rounded-xl bg-[#FAFAFA] text-sm font-bold text-[#09090B] transition hover:bg-[#E4E4E7] disabled:opacity-50"
+                className="mk-btn-gold w-full min-h-[46px] rounded-full text-xs font-bold uppercase tracking-wider disabled:opacity-50"
               >
                 {editSaving ? "Salvando..." : "Salvar Alterações"}
               </button>
@@ -637,16 +637,17 @@ export function ClientProfileClient() {
 
       {/* Modal: Alterar Senha */}
       {showPasswordModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="mk-card-glass w-full max-w-md rounded-2xl border p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white">Alterar Senha</h2>
               <button
                 type="button"
+                aria-label="Fechar modal"
                 onClick={() => setShowPasswordModal(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-[#18181B] hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/10 hover:text-white"
               >
-                <X className="h-5 w-5" />
+                <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
             {passwordError && (
@@ -683,7 +684,7 @@ export function ClientProfileClient() {
               <button
                 type="submit"
                 disabled={passwordSaving}
-                className="w-full min-h-[46px] rounded-xl bg-[#FAFAFA] text-sm font-bold text-[#09090B] transition hover:bg-[#E4E4E7] disabled:opacity-50"
+                className="mk-btn-gold w-full min-h-[46px] rounded-full text-xs font-bold uppercase tracking-wider disabled:opacity-50"
               >
                 {passwordSaving ? "Alterando..." : "Confirmar Nova Senha"}
               </button>

@@ -109,27 +109,27 @@ export function ServicesClient() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f2b632]">
             Catálogo
           </p>
-          <h1 className="text-2xl font-extrabold tracking-tight text-white">Serviços</h1>
-          <p className="text-xs text-zinc-400">
+          <h1 className="text-3xl font-bold tracking-tight text-white">Serviços</h1>
+          <p className="text-xs text-zinc-300">
             Altere preços, durações ou pause serviços sem afetar o histórico financeiro passado.
           </p>
         </div>
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#FAFAFA] px-4 text-sm font-bold text-[#09090B] transition hover:bg-[#E4E4E7]"
+          className="mk-btn-gold inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-5 text-xs font-bold uppercase tracking-wider"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4" aria-hidden="true" />
           Novo Serviço
         </button>
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#242428] bg-[#111113]/75 py-16 text-sm text-zinc-400">
-          <Loader2 className="h-5 w-5 animate-spin text-white" />
+        <div className="mk-card-glass flex items-center justify-center gap-2 rounded-2xl border py-16 text-sm text-zinc-300">
+          <Loader2 className="h-5 w-5 animate-spin text-[#f2b632]" aria-hidden="true" />
           Carregando serviços...
         </div>
       ) : (
@@ -137,10 +137,10 @@ export function ServicesClient() {
           {services.map((s) => (
             <div
               key={s.id}
-              className={`rounded-2xl border p-4 flex items-center justify-between gap-4 transition ${
+              className={`mk-card-glass rounded-2xl border border-l-4 p-4 flex items-center justify-between gap-4 transition ${
                 s.isActive
-                  ? "border-[#242428] bg-[#111113] hover:border-[#3A3A42]"
-                  : "border-[#242428]/60 bg-[#111113]/50 opacity-60"
+                  ? "border-l-[#f2b632] hover:border-[#f2b632]/70"
+                  : "border-l-zinc-600 opacity-60"
               }`}
             >
               <div>
@@ -156,13 +156,13 @@ export function ServicesClient() {
                     {s.isActive ? "Ativo" : "Pausado"}
                   </span>
                 </div>
-                <p className="mt-1 flex items-center gap-2 text-xs text-zinc-400 tabular-nums">
-                  <span className="font-bold text-white text-sm">
+                <p className="mt-1 flex items-center gap-2 text-xs text-zinc-300 tabular-nums">
+                  <span className="font-bold text-[#f2b632] text-sm">
                     {formatCurrencyBRL(s.priceCents)}
                   </span>
-                  <span className="text-zinc-600">·</span>
+                  <span className="text-zinc-500">·</span>
                   <span className="inline-flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5 text-zinc-500" />
+                    <Clock className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
                     {formatDurationMin(s.durationMin)}
                   </span>
                 </p>
@@ -196,18 +196,19 @@ export function ServicesClient() {
       )}
 
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 space-y-4">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="mk-card-glass w-full max-w-md rounded-2xl border p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white">
                 {editingId ? "Editar Serviço" : "Novo Serviço"}
               </h2>
               <button
                 type="button"
+                aria-label="Fechar modal"
                 onClick={() => setShowModal(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-[#18181B] hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/10 hover:text-white"
               >
-                <X className="h-5 w-5" />
+                <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
             {error && (
@@ -263,7 +264,7 @@ export function ServicesClient() {
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full min-h-[46px] rounded-xl bg-[#FAFAFA] text-sm font-bold text-[#09090B] transition hover:bg-[#E4E4E7] disabled:opacity-50"
+                className="mk-btn-gold w-full min-h-[46px] rounded-full text-xs font-bold uppercase tracking-wider disabled:opacity-50"
               >
                 {saving ? "Salvando..." : "Salvar Serviço"}
               </button>

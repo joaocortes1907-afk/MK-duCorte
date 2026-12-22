@@ -15,7 +15,7 @@ export function BrandMark({ size = "md", subtitle }: BrandMarkProps) {
   return (
     <div className="flex items-center gap-2.5 sm:gap-3">
       <div
-        className={`relative shrink-0 overflow-hidden border border-[#2A2A30] bg-black ${boxSize}`}
+        className={`relative shrink-0 overflow-hidden border border-[#f2b632]/35 bg-black ${boxSize}`}
       >
         <img
           src="/logo-mk.jpg"
@@ -27,9 +27,9 @@ export function BrandMark({ size = "md", subtitle }: BrandMarkProps) {
         <div
           className={`whitespace-nowrap font-bold tracking-tight text-white leading-tight ${textSize}`}
         >
-          MK <span className="font-medium text-zinc-300">duCorte</span>
+          MK <span className="font-semibold text-[#f2b632]">duCorte</span>
         </div>
-        {subtitle && <p className="truncate text-[11px] text-zinc-400">{subtitle}</p>}
+        {subtitle && <p className="truncate text-[11px] text-zinc-300">{subtitle}</p>}
       </div>
     </div>
   );

@@ -179,29 +179,29 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f2b632]">
             Gestão de Caixa
           </p>
-          <h1 className="text-2xl font-extrabold tracking-tight text-white">
+          <h1 className="text-3xl font-bold tracking-tight text-white">
             Dashboard Financeiro
           </h1>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-zinc-300">
             Faturamento bruto, despesas, lucro líquido e detalhamento por método de pagamento.
           </p>
         </div>
         <button
           type="button"
           onClick={openNewExpense}
-          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#FAFAFA] px-4 text-sm font-bold text-[#09090B] transition hover:bg-[#E4E4E7]"
+          className="mk-btn-gold inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-5 text-xs font-bold uppercase tracking-wider"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4" aria-hidden="true" />
           Nova Despesa
         </button>
       </div>
 
       {/* Period Filters & Navigation */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-[#242428] bg-[#111113]/75 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex rounded-xl border border-[#242428] bg-[#18181B] p-1">
+      <div className="mk-card-glass flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="inline-flex rounded-full border border-white/15 bg-black/70 p-1">
           {(
             [
               { id: "day", label: "Dia" },
@@ -214,10 +214,10 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
               key={item.id}
               type="button"
               onClick={() => setPeriod(item.id)}
-              className={`min-h-[36px] rounded-lg px-3.5 text-xs font-bold transition ${
+              className={`min-h-[36px] rounded-full px-3.5 text-xs font-bold uppercase tracking-wider transition ${
                 period === item.id
-                  ? "bg-[#FAFAFA] text-[#09090B]"
-                  : "text-zinc-400 hover:text-white"
+                  ? "bg-[#f2b632] text-black shadow-[0_0_16px_rgba(242,182,50,0.3)]"
+                  : "text-zinc-300 hover:text-white"
               }`}
             >
               {item.label}
@@ -229,24 +229,24 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
           <button
             type="button"
             onClick={() => setDate((prev) => shiftDateByPeriod(prev, period, -1))}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#242428] bg-[#18181B] text-zinc-300 transition hover:border-[#3A3A42] hover:text-white"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/70 text-zinc-200 transition hover:border-[#f2b632] hover:text-[#f2b632]"
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
-          <span className="min-w-[130px] text-center text-sm font-bold text-white tabular-nums">
+          <span className="min-w-[130px] text-center text-sm font-bold text-[#f2b632] tabular-nums">
             {data?.rangeLabel ?? "..."}
           </span>
           <button
             type="button"
             onClick={() => setDate((prev) => shiftDateByPeriod(prev, period, 1))}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#242428] bg-[#18181B] text-zinc-300 transition hover:border-[#3A3A42] hover:text-white"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/70 text-zinc-200 transition hover:border-[#f2b632] hover:text-[#f2b632]"
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
           <button
             type="button"
             onClick={() => setDate(initialDate)}
-            className="min-h-[40px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-xs font-semibold text-zinc-300 transition hover:border-[#3A3A42] hover:text-white"
+            className="min-h-[40px] rounded-full border border-white/15 bg-black/70 px-3.5 text-xs font-semibold text-zinc-200 transition hover:border-[#f2b632] hover:text-[#f2b632]"
           >
             Atual
           </button>
@@ -254,18 +254,18 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
       </div>
 
       {loading || !data ? (
-        <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#242428] bg-[#111113]/75 py-20 text-sm text-zinc-400">
-          <Loader2 className="h-5 w-5 animate-spin text-white" />
+        <div className="mk-card-glass flex items-center justify-center gap-2 rounded-2xl border py-20 text-sm text-zinc-300">
+          <Loader2 className="h-5 w-5 animate-spin text-[#f2b632]" aria-hidden="true" />
           Calculando indicadores...
         </div>
       ) : (
         <>
           {/* KPI Cards */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-4 space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-zinc-400">
+            <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-zinc-300">
                 <span>Lucro Líquido</span>
-                <Wallet className="h-4 w-4 text-[#22C55E]" />
+                <Wallet className="h-4 w-4 text-[#22C55E]" aria-hidden="true" />
               </div>
               <p
                 className={`text-xl font-extrabold tabular-nums ${
@@ -276,40 +276,40 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-4 space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-zinc-400">
+            <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-zinc-300">
                 <span>Faturamento Bruto</span>
-                <TrendingUp className="h-4 w-4 text-white" />
+                <TrendingUp className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
               </div>
-              <p className="text-xl font-extrabold text-white tabular-nums">
+              <p className="text-xl font-extrabold text-[#f2b632] tabular-nums">
                 {formatCurrencyBRL(data.kpis.grossRevenueCents)}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-4 space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-zinc-400">
+            <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-zinc-300">
                 <span>Despesas</span>
-                <TrendingDown className="h-4 w-4 text-[#EF4444]" />
+                <TrendingDown className="h-4 w-4 text-[#EF4444]" aria-hidden="true" />
               </div>
               <p className="text-xl font-extrabold text-[#EF4444] tabular-nums">
                 {formatCurrencyBRL(data.kpis.expensesCents)}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-4 space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-zinc-400">
+            <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-zinc-300">
                 <span>Atendimentos</span>
-                <Scissors className="h-4 w-4 text-zinc-300" />
+                <Scissors className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
               </div>
               <p className="text-xl font-extrabold text-white tabular-nums">
                 {data.kpis.completedCount}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-4 space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-zinc-400">
+            <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-zinc-300">
                 <span>Ticket Médio</span>
-                <Receipt className="h-4 w-4 text-zinc-400" />
+                <Receipt className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
               </div>
               <p className="text-xl font-extrabold text-white tabular-nums">
                 {formatCurrencyBRL(data.kpis.averageTicketCents)}
@@ -319,20 +319,20 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
 
           {/* Chart & Payment Breakdown */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <section className="lg:col-span-8 rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 space-y-4">
+            <section className="mk-card-glass lg:col-span-8 rounded-2xl border p-5 space-y-4">
               <div>
                 <h2 className="text-base font-bold text-white">Evolução no Período</h2>
-                <p className="text-xs text-zinc-400">
-                  Comparativo entre Faturamento Bruto (branco) e Despesas (vermelho).
+                <p className="text-xs text-zinc-300">
+                  Comparativo entre Faturamento Bruto (dourado) e Despesas (vermelho).
                 </p>
               </div>
               <div className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.series} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#242428" vertical={false} />
-                    <XAxis dataKey="label" stroke="#71717A" fontSize={11} tickLine={false} />
+                    <XAxis dataKey="label" stroke="#A1A1AA" fontSize={11} tickLine={false} />
                     <YAxis
-                      stroke="#71717A"
+                      stroke="#A1A1AA"
                       fontSize={11}
                       tickLine={false}
                       tickFormatter={(v) => `R$${v}`}
@@ -340,7 +340,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
                     <Tooltip
                       contentStyle={{
                         backgroundColor: "#111113",
-                        borderColor: "#242428",
+                        borderColor: "rgba(242,182,50,0.4)",
                         borderRadius: "12px",
                         fontSize: "12px",
                         color: "#FAFAFA",
@@ -350,35 +350,35 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
                         name === "revenueReais" ? "Faturamento" : "Despesas",
                       ]}
                     />
-                    <Bar dataKey="revenueReais" name="revenueReais" fill="#FAFAFA" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="revenueReais" name="revenueReais" fill="#f2b632" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="expensesReais" name="expensesReais" fill="#EF4444" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </section>
 
-            <section className="lg:col-span-4 rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 space-y-4">
+            <section className="mk-card-glass lg:col-span-4 rounded-2xl border p-5 space-y-4">
               <div>
                 <h2 className="text-base font-bold text-white">Métodos de Pagamento</h2>
-                <p className="text-xs text-zinc-400">Distribuição do faturamento concluído.</p>
+                <p className="text-xs text-zinc-300">Distribuição do faturamento concluído.</p>
               </div>
 
               <div className="space-y-3.5">
                 {data.kpis.paymentBreakdown.map((item) => (
                   <div key={item.method} className="space-y-1.5">
                     <div className="flex items-center justify-between text-sm">
-                      <span className="font-medium text-zinc-300">{item.label}</span>
-                      <span className="font-bold text-white tabular-nums">
+                      <span className="font-medium text-zinc-200">{item.label}</span>
+                      <span className="font-bold text-[#f2b632] tabular-nums">
                         {formatCurrencyBRL(item.totalCents)}
                       </span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#18181B]">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-black/75 border border-white/10">
                       <div
-                        className="h-full rounded-full bg-[#FAFAFA] transition-all"
+                        className="h-full rounded-full bg-gradient-to-r from-[#d49217] via-[#f2b632] to-[#ffe799] transition-all"
                         style={{ width: `${Math.min(100, item.percentage)}%` }}
                       />
                     </div>
-                    <div className="flex justify-between text-[11px] text-zinc-500 tabular-nums">
+                    <div className="flex justify-between text-[11px] text-zinc-400 tabular-nums">
                       <span>{item.count} atendimento(s)</span>
                       <span>{item.percentage.toFixed(1)}%</span>
                     </div>
@@ -389,7 +389,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
           </div>
 
           {/* Expenses Table / List */}
-          <section className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 space-y-4">
+          <section className="mk-card-glass rounded-2xl border p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-white">
                 Despesas do Período ({data.expenses.length})
@@ -397,7 +397,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
             </div>
 
             {data.expenses.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#242428] p-8 text-center text-xs text-zinc-500">
+              <div className="rounded-xl border border-dashed border-white/15 p-8 text-center text-xs text-zinc-400">
                 Nenhuma despesa registrada neste período.
               </div>
             ) : (
@@ -442,18 +442,19 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
 
       {/* Modal: Nova / Editar Despesa */}
       {showExpenseModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 space-y-4">
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="mk-card-glass w-full max-w-md rounded-2xl border p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white">
                 {editingExpenseId ? "Editar Despesa" : "Lançar Despesa"}
               </h2>
               <button
                 type="button"
+                aria-label="Fechar modal"
                 onClick={() => setShowExpenseModal(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-[#18181B] hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/10 hover:text-white"
               >
-                <X className="h-5 w-5" />
+                <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
             {expError && (
@@ -521,7 +522,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
               <button
                 type="submit"
                 disabled={expSaving}
-                className="w-full min-h-[46px] rounded-xl bg-[#FAFAFA] text-sm font-bold text-[#09090B] transition hover:bg-[#E4E4E7] disabled:opacity-50"
+                className="mk-btn-gold w-full min-h-[46px] rounded-full text-xs font-bold uppercase tracking-wider disabled:opacity-50"
               >
                 {expSaving ? "Salvando..." : "Salvar Despesa"}
               </button>

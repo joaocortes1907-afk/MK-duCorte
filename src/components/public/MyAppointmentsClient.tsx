@@ -199,17 +199,17 @@ export function MyAppointmentsClient({
   };
 
   return (
-    <div className="relative z-10 min-h-screen bg-transparent pb-12">
-      <header className="sticky top-0 z-30 border-b border-[#242428] bg-[#070708]/95 backdrop-blur-md">
+    <div className="mk-app relative z-10 min-h-screen bg-transparent pb-12">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-black/80 backdrop-blur-md">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-3 py-3 sm:px-4 sm:py-3.5">
           <Link href="/" className="shrink-0">
             <BrandMark size="sm" subtitle="Meus Agendamentos" />
           </Link>
           <Link
             href="/"
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#242428] bg-[#111113] px-3 sm:px-3.5 text-xs sm:text-sm font-semibold text-zinc-200 transition hover:border-[#3A3A42] hover:text-white"
+            className="mk-pill-nav inline-flex min-h-[42px] items-center gap-1.5 px-4 text-xs font-semibold uppercase tracking-wider"
           >
-            <ArrowLeft className="h-4 w-4 text-zinc-300" />
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline">Novo Agendamento</span>
             <span className="sm:hidden">Agendar</span>
           </Link>
@@ -218,13 +218,13 @@ export function MyAppointmentsClient({
 
       <main className="relative z-10 mx-auto max-w-3xl px-4 pt-6 space-y-6">
         {/* Manual Lookup Card */}
-        <section className="rounded-2xl border border-[#242428] bg-[#111113]/75 p-5 space-y-4">
+        <section className="mk-card-glass mk-card-beam rounded-2xl border p-5 space-y-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-zinc-500">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f2b632]">
               Consulta Rápida
             </p>
-            <h1 className="mt-0.5 text-xl font-bold text-white">Consultar Agendamento</h1>
-            <p className="mt-1 text-xs text-zinc-400">
+            <h1 className="mt-1 text-2xl font-bold text-white">Consultar Agendamento</h1>
+            <p className="mt-1 text-xs text-zinc-300">
               Por segurança, informe seu WhatsApp e o código do agendamento (ex: MK-4F9A).
             </p>
           </div>
@@ -234,32 +234,34 @@ export function MyAppointmentsClient({
               <input
                 type="tel"
                 required
+                aria-label="WhatsApp com DDD"
                 value={phoneInput}
                 onChange={(e) => setPhoneInput(maskBrPhoneInput(e.target.value))}
                 placeholder="(63) 98428-5282"
-                className="w-full min-h-[46px] rounded-xl border border-[#242428] bg-[#18181B] px-3.5 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
+                className="w-full min-h-[46px] rounded-xl border border-white/15 bg-black/80 px-3.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none"
               />
             </div>
             <div className="sm:col-span-4">
               <input
                 type="text"
                 required
+                aria-label="Código do agendamento"
                 value={codeInput}
                 onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
                 placeholder="Código (ex: MK-4F9A)"
-                className="w-full min-h-[46px] rounded-xl border border-[#242428] bg-[#18181B] px-3.5 text-sm uppercase text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
+                className="w-full min-h-[46px] rounded-xl border border-white/15 bg-black/80 px-3.5 text-sm uppercase text-white placeholder:text-zinc-500 focus:outline-none"
               />
             </div>
             <div className="sm:col-span-3">
               <button
                 type="submit"
                 disabled={searching}
-                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#FAFAFA] px-4 text-sm font-bold text-[#09090B] transition hover:bg-[#E4E4E7] disabled:opacity-50"
+                className="mk-btn-gold w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full px-4 text-xs font-bold uppercase tracking-wider disabled:opacity-50"
               >
                 {searching ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Search className="h-4 w-4" />
+                  <Search className="h-4 w-4" aria-hidden="true" />
                 )}
                 Buscar
               </button>
@@ -267,37 +269,37 @@ export function MyAppointmentsClient({
           </form>
 
           {searchError && (
-            <div className="flex items-center gap-2 rounded-xl border border-[#EF4444]/30 bg-[#EF4444]/10 p-3 text-xs text-red-200">
-              <AlertCircle className="h-4 w-4 shrink-0 text-[#EF4444]" />
+            <div role="alert" className="flex items-center gap-2 rounded-xl border border-[#EF4444]/30 bg-[#EF4444]/10 p-3 text-xs text-red-200">
+              <AlertCircle className="h-4 w-4 shrink-0 text-[#EF4444]" aria-hidden="true" />
               <span>{searchError}</span>
             </div>
           )}
         </section>
 
         {actionFeedback && (
-          <div className="rounded-xl border border-[#3A3A42] bg-[#18181B] p-3.5 text-sm text-zinc-100">
+          <div role="status" className="mk-card-glass rounded-xl border border-[#f2b632]/40 p-3.5 text-sm text-zinc-100">
             {actionFeedback}
           </div>
         )}
 
         {/* Saved & Found List */}
         <section className="space-y-3">
-          <h2 className="text-xs font-bold uppercase tracking-widest text-zinc-400">
+          <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-[#f2b632]">
             {loggedClientName
               ? `Agendamentos de ${loggedClientName}`
               : "Seus agendamentos neste dispositivo"}
           </h2>
 
           {loadingInitial ? (
-            <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#242428] bg-[#111113] py-12 text-sm text-zinc-400">
-              <Loader2 className="h-5 w-5 animate-spin text-white" />
+            <div className="mk-card-glass flex items-center justify-center gap-2 rounded-2xl border py-12 text-sm text-zinc-300">
+              <Loader2 className="h-5 w-5 animate-spin text-[#f2b632]" aria-hidden="true" />
               Carregando agendamentos...
             </div>
           ) : appointments.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#242428] bg-[#111113]/60 p-10 text-center space-y-2">
-              <Ticket className="mx-auto h-8 w-8 text-zinc-600" />
-              <p className="font-semibold text-zinc-300">Nenhum agendamento salvo aqui</p>
-              <p className="text-xs text-zinc-500">
+            <div className="mk-card-glass rounded-2xl border border-dashed border-white/15 p-10 text-center space-y-2">
+              <Ticket className="mx-auto h-8 w-8 text-[#f2b632]/70" aria-hidden="true" />
+              <p className="font-semibold text-zinc-200">Nenhum agendamento salvo aqui</p>
+              <p className="text-xs text-zinc-400">
                 Use a busca acima com seu WhatsApp e código, ou faça um novo agendamento.
               </p>
             </div>
@@ -312,40 +314,40 @@ export function MyAppointmentsClient({
               return (
                 <article
                   key={appt.id}
-                  className="rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4"
+                  className="mk-card-glass rounded-2xl border border-l-4 border-l-[#f2b632] p-5 space-y-4 transition hover:border-[#f2b632]/60"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-sm font-bold tracking-wider text-white">
+                        <span className="font-mono text-sm font-bold tracking-wider text-[#f2b632]">
                           {appt.bookingCode}
                         </span>
                         <StatusBadge status={appt.status} />
                       </div>
-                      <p className="mt-1 font-semibold text-zinc-200">{appt.clientName}</p>
+                      <p className="mt-1 font-semibold text-white">{appt.clientName}</p>
                     </div>
                     <div className="text-right tabular-nums">
                       <p className="flex items-center justify-end gap-1.5 text-sm font-bold text-white">
-                        <Calendar className="h-4 w-4 text-zinc-400" />
+                        <Calendar className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
                         {formatShopDateBR(appt.startAt)}
                       </p>
-                      <p className="flex items-center justify-end gap-1.5 text-sm text-zinc-400">
-                        <Clock className="h-3.5 w-3.5 text-zinc-500" />
+                      <p className="flex items-center justify-end gap-1.5 text-sm text-zinc-300">
+                        <Clock className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
                         {formatShopTimeBR(appt.startAt)} · {formatDurationMin(appt.totalDurationMin)}
                       </p>
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-[#242428] bg-[#18181B] p-3 space-y-1 text-sm tabular-nums">
+                  <div className="rounded-xl border border-white/10 bg-black/50 p-3.5 space-y-1.5 text-sm tabular-nums">
                     {appt.services.map((s) => (
-                      <div key={s.id} className="flex justify-between text-zinc-300">
+                      <div key={s.id} className="flex justify-between text-zinc-200">
                         <span>{s.serviceName}</span>
                         <span>{formatCurrencyBRL(s.priceCents)}</span>
                       </div>
                     ))}
-                    <div className="border-t border-[#242428] pt-2 mt-2 flex justify-between font-bold">
+                    <div className="border-t border-white/10 pt-2 mt-2 flex justify-between font-bold">
                       <span className="text-zinc-300">Total</span>
-                      <span className="text-white">{formatCurrencyBRL(appt.totalCents)}</span>
+                      <span className="text-[#f2b632] text-base">{formatCurrencyBRL(appt.totalCents)}</span>
                     </div>
                   </div>
 

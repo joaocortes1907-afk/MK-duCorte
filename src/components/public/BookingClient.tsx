@@ -170,6 +170,26 @@ function useScrolled() {
   return scrolled;
 }
 
+function handleSpotlightMove(e: React.PointerEvent<HTMLElement>) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+  e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
+}
+
+function handleMagneticMove(e: React.PointerEvent<HTMLElement>) {
+  if (e.pointerType === "touch") return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const x = (e.clientX - rect.left - rect.width / 2) * 0.18;
+  const y = (e.clientY - rect.top - rect.height / 2) * 0.22;
+  e.currentTarget.style.setProperty("--tx", `${x.toFixed(1)}px`);
+  e.currentTarget.style.setProperty("--ty", `${y.toFixed(1)}px`);
+}
+
+function handleMagneticLeave(e: React.PointerEvent<HTMLElement>) {
+  e.currentTarget.style.setProperty("--tx", "0px");
+  e.currentTarget.style.setProperty("--ty", "0px");
+}
+
 function AmenityIcon({ label }: { label: string }) {
   const lower = label.toLowerCase();
   if (lower.includes("wi-fi") || lower.includes("wifi"))
@@ -361,6 +381,10 @@ export function BookingClient({
   const handleSubmitBooking = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTime || selectedIds.length === 0) return;
+    if (clientName.trim().length < 2) {
+      setSubmitError("Informe seu nome completo (mínimo de 2 caracteres).");
+      return;
+    }
     setSubmitting(true);
     setSubmitError(null);
 
@@ -495,8 +519,13 @@ export function BookingClient({
                 Corte, barba, sobrancelha, luzes, nevou e pigmentação. Escolha o serviço, o dia e o
                 horário sem precisar mandar mensagem.
               </p>
-              <a href="#agendar" className="mk-btn mk-btn-solid">
-                Agendar horário <ArrowUpRight className="mk-ico" aria-hidden="true" />
+              <a
+                href="#agendar"
+                className="mk-btn mk-btn-solid mk-magnetic"
+                onPointerMove={handleMagneticMove}
+                onPointerLeave={handleMagneticLeave}
+              >
+                Agendar horário <ArrowUpRight className="mk-ico mk-arrow" aria-hidden="true" />
               </a>
             </div>
           </div>
@@ -556,6 +585,8 @@ export function BookingClient({
                 <Reveal delay={(idx % 4) * 70}>
                   <button
                     type="button"
+                    className="mk-spotlight"
+                    onPointerMove={handleSpotlightMove}
                     onClick={() => selectFromCatalog(service.id)}
                     disabled={isClosed}
                   >
@@ -571,7 +602,8 @@ export function BookingClient({
                       {formatCurrencyBRL(service.priceCents)}
                     </span>
                     <span className="mk-catalog-go">
-                      <span>Agendar</span> <ArrowUpRight className="mk-ico" aria-hidden="true" />
+                      <span>Agendar</span>{" "}
+                      <ArrowUpRight className="mk-ico mk-arrow" aria-hidden="true" />
                     </span>
                   </button>
                 </Reveal>
@@ -759,6 +791,8 @@ export function BookingClient({
                         <button
                           key={service.id}
                           type="button"
+                          className="mk-spotlight"
+                          onPointerMove={handleSpotlightMove}
                           disabled={isClosed}
                           aria-pressed={selectedIds.includes(service.id)}
                           onClick={() => toggleService(service.id)}
