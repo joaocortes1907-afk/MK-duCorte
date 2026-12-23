@@ -17,10 +17,20 @@ import {
   CalendarCheck,
   UserPlus,
   LogIn,
+  Gift,
+  Sparkles,
 } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { formatBrPhone, maskBrPhoneInput } from "@/domain/phone";
-import { formatShopDateBR } from "@/lib/format";
+import { formatCurrencyBRL, formatShopDateBR } from "@/lib/format";
+
+interface LoyaltyRewardItem {
+  id: string;
+  name: string;
+  description: string | null;
+  pointsCost: number;
+  discountCents: number;
+}
 
 interface LoyaltyTx {
   id: string;
@@ -41,6 +51,7 @@ interface ClientProfileData {
 export function ClientProfileClient() {
   const [loading, setLoading] = useState(true);
   const [client, setClient] = useState<ClientProfileData | null>(null);
+  const [rewards, setRewards] = useState<LoyaltyRewardItem[]>([]);
 
   // Auth tabs
   const [authTab, setAuthTab] = useState<"login" | "register">("login");
@@ -75,8 +86,10 @@ export function ClientProfileClient() {
       if (res.ok) {
         const data = await res.json();
         setClient(data.client ?? null);
+        setRewards(Array.isArray(data.rewards) ? data.rewards : []);
       } else {
         setClient(null);
+        setRewards([]);
       }
     } finally {
       setLoading(false);
@@ -137,6 +150,7 @@ export function ClientProfileClient() {
   const handleLogout = async () => {
     await fetch("/api/client/logout", { method: "POST" });
     setClient(null);
+    setRewards([]);
   };
 
   const openEdit = () => {
@@ -203,6 +217,7 @@ export function ClientProfileClient() {
     const res = await fetch("/api/client/account", { method: "DELETE" });
     if (res.ok) {
       setClient(null);
+      setRewards([]);
     }
   };
 
@@ -467,6 +482,91 @@ export function ClientProfileClient() {
               </div>
             </section>
 
+            {/* Prêmios para Resgate */}
+            {rewards.length > 0 && (
+              <section className="mk-card-glass rounded-2xl border p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Gift className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
+                    <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-[#f2b632]">
+                      Prêmios para Resgate
+                    </h2>
+                  </div>
+                  <span className="text-[11px] font-medium text-zinc-400 tabular-nums">
+                    Saldo: <strong className="text-white">{client.loyaltyPoints} pts</strong>
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  {rewards.map((reward) => {
+                    const isUnlocked = client.loyaltyPoints >= reward.pointsCost;
+                    const progressPct =
+                      reward.pointsCost > 0
+                        ? Math.min(100, Math.round((client.loyaltyPoints / reward.pointsCost) * 100))
+                        : 100;
+                    const remainingPoints = Math.max(0, reward.pointsCost - client.loyaltyPoints);
+
+                    return (
+                      <div
+                        key={reward.id}
+                        className={`rounded-xl border p-4 space-y-3 transition ${
+                          isUnlocked
+                            ? "border-[#22C55E]/40 bg-[#22C55E]/[0.06]"
+                            : "border-white/10 bg-black/50"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-sm font-bold text-white">{reward.name}</h3>
+                              <span className="rounded-full border border-[#f2b632]/30 bg-[#f2b632]/10 px-2 py-0.5 text-[11px] font-semibold text-[#f2b632] tabular-nums">
+                                {formatCurrencyBRL(reward.discountCents)}
+                              </span>
+                            </div>
+                            {reward.description && (
+                              <p className="text-xs text-zinc-400">{reward.description}</p>
+                            )}
+                          </div>
+                          <span className="shrink-0 text-xs font-bold text-[#f2b632] tabular-nums">
+                            {reward.pointsCost} pts
+                          </span>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div className="h-2 w-full overflow-hidden rounded-full border border-white/10 bg-black/80">
+                            <div
+                              className={`h-full rounded-full transition-all duration-500 ${
+                                isUnlocked
+                                  ? "bg-gradient-to-r from-[#22C55E] to-[#86EFAC]"
+                                  : "bg-gradient-to-r from-[#d49217] via-[#f2b632] to-[#ffe799]"
+                              }`}
+                              style={{ width: `${progressPct}%` }}
+                            />
+                          </div>
+
+                          {isUnlocked ? (
+                            <div className="flex items-start gap-1.5 rounded-lg border border-[#22C55E]/35 bg-[#22C55E]/15 px-2.5 py-1.5 text-[11px] font-semibold text-[#86EFAC]">
+                              <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#f2b632]" aria-hidden="true" />
+                              <span>
+                                Disponível! Peça o resgate no fechamento do seu próximo atendimento.
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-between text-[11px] tabular-nums">
+                              <span className="text-zinc-400">
+                                Faltam <strong className="text-zinc-200">{remainingPoints}</strong> pontos
+                              </span>
+                              <span className="font-semibold text-[#f2b632]">{progressPct}%</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
             {/* Suas Informações */}
             <section className="mk-card-glass rounded-2xl border p-5 space-y-4">
               <h2 className="text-xs font-bold uppercase tracking-[0.2em] text-[#f2b632]">
@@ -552,8 +652,10 @@ export function ClientProfileClient() {
                         </p>
                       </div>
                       <span
-                        className={`font-bold tabular-nums ${
-                          tx.points >= 0 ? "text-[#22C55E]" : "text-[#EF4444]"
+                        className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-bold tabular-nums ${
+                          tx.points >= 0
+                            ? "border-[#22C55E]/30 bg-[#22C55E]/15 text-[#22C55E]"
+                            : "border-[#F59E0B]/35 bg-[#F59E0B]/15 text-[#F59E0B]"
                         }`}
                       >
                         {tx.points >= 0 ? `+${tx.points}` : tx.points} pts

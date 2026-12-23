@@ -4,6 +4,15 @@ import { getAdminSession } from "@/lib/auth";
 import { checkoutSchema } from "@/lib/validators";
 import { applyCheckoutDiscount, CheckoutDiscountError } from "@/lib/finance";
 
+class CheckoutRedemptionError extends Error {
+  status: number;
+  constructor(message: string, status = 400) {
+    super(message);
+    this.name = "CheckoutRedemptionError";
+    this.status = status;
+  }
+}
+
 export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -44,6 +53,19 @@ export async function POST(
       );
     }
 
+    const redeemedRewardId = parsed.data.redeemedRewardId ?? null;
+
+    if (
+      redeemedRewardId &&
+      existing.status === "COMPLETED" &&
+      existing.redeemedPoints > 0
+    ) {
+      return NextResponse.json(
+        { error: "Um resgate de fidelidade já foi aplicado neste atendimento." },
+        { status: 409 }
+      );
+    }
+
     const uniqueIds = Array.from(new Set(parsed.data.serviceIds));
     const selectedServices = await prisma.service.findMany({
       where: { id: { in: uniqueIds } },
@@ -59,9 +81,59 @@ export async function POST(
     const subtotalCents = selectedServices.reduce((acc, s) => acc + s.priceCents, 0);
     const totalDurationMin = selectedServices.reduce((acc, s) => acc + s.durationMin, 0);
 
+    let reward: {
+      id: string;
+      name: string;
+      pointsCost: number;
+      discountCents: number;
+    } | null = null;
+
+    if (redeemedRewardId) {
+      const foundReward = await prisma.loyaltyReward.findFirst({
+        where: { id: redeemedRewardId, isActive: true },
+        select: { id: true, name: true, pointsCost: true, discountCents: true },
+      });
+
+      if (!foundReward) {
+        return NextResponse.json(
+          { error: "Recompensa de fidelidade não encontrada ou inativa." },
+          { status: 400 }
+        );
+      }
+
+      const clientExists = existing.clientId
+        ? await prisma.client.findUnique({
+            where: { id: existing.clientId },
+            select: { id: true },
+          })
+        : await prisma.client.findUnique({
+            where: { phone: existing.clientPhone },
+            select: { id: true },
+          });
+
+      if (!clientExists) {
+        return NextResponse.json(
+          { error: "Este cliente não possui conta de fidelidade cadastrada." },
+          { status: 400 }
+        );
+      }
+
+      reward = foundReward;
+    }
+
+    const rewardDiscountCents = reward
+      ? Math.min(reward.discountCents, subtotalCents)
+      : 0;
+
+    const effectiveDiscountCents = reward
+      ? parsed.data.discountCents > 0
+        ? parsed.data.discountCents
+        : rewardDiscountCents
+      : parsed.data.discountCents;
+
     let discountResult;
     try {
-      discountResult = applyCheckoutDiscount(subtotalCents, parsed.data.discountCents);
+      discountResult = applyCheckoutDiscount(subtotalCents, effectiveDiscountCents);
     } catch (err) {
       if (err instanceof CheckoutDiscountError) {
         return NextResponse.json({ error: err.message }, { status: 400 });
@@ -70,11 +142,79 @@ export async function POST(
     }
 
     const { discountCents, totalCents } = discountResult;
-    const discountNote =
-      discountCents > 0 ? (parsed.data.discountNote?.trim() || null) : null;
+    const manualNote = parsed.data.discountNote?.trim() || null;
+    const discountNote = reward
+      ? (manualNote && !manualNote.toLowerCase().includes(reward.name.toLowerCase())
+          ? `Resgate: ${reward.name} — ${manualNote}`
+          : `Resgate: ${reward.name}`
+        ).slice(0, 120)
+      : discountCents > 0
+        ? manualNote
+        : null;
     const paidAt = new Date();
 
     const updated = await prisma.$transaction(async (tx) => {
+      const freshAppt = await tx.appointment.findUnique({ where: { id } });
+      if (!freshAppt) {
+        throw new CheckoutRedemptionError("Agendamento não encontrado.", 404);
+      }
+      const wasCompleted = freshAppt.status === "COMPLETED";
+
+      const targetClient = freshAppt.clientId
+        ? await tx.client.findUnique({ where: { id: freshAppt.clientId } })
+        : await tx.client.findUnique({ where: { phone: freshAppt.clientPhone } });
+
+      if (reward) {
+        if (freshAppt.redeemedPoints > 0) {
+          throw new CheckoutRedemptionError(
+            "Este agendamento já possui um resgate de fidelidade aplicado.",
+            409
+          );
+        }
+        if (!targetClient) {
+          throw new CheckoutRedemptionError(
+            "Este cliente não possui conta de fidelidade cadastrada.",
+            400
+          );
+        }
+
+        const debited = await tx.client.updateMany({
+          where: { id: targetClient.id, loyaltyPoints: { gte: reward.pointsCost } },
+          data: { loyaltyPoints: { decrement: reward.pointsCost } },
+        });
+
+        if (debited.count !== 1) {
+          throw new CheckoutRedemptionError(
+            "Saldo de pontos insuficiente para este resgate.",
+            400
+          );
+        }
+
+        const claimed = await tx.appointment.updateMany({
+          where: { id, redeemedPoints: 0 },
+          data: {
+            redeemedRewardId: reward.id,
+            redeemedPoints: reward.pointsCost,
+          },
+        });
+
+        if (claimed.count !== 1) {
+          throw new CheckoutRedemptionError(
+            "Este agendamento já possui um resgate de fidelidade aplicado.",
+            409
+          );
+        }
+
+        await tx.loyaltyTransaction.create({
+          data: {
+            clientId: targetClient.id,
+            appointmentId: freshAppt.id,
+            points: -reward.pointsCost,
+            description: `Resgate: ${reward.name}`,
+          },
+        });
+      }
+
       await tx.appointmentService.deleteMany({ where: { appointmentId: id } });
 
       const appt = await tx.appointment.update({
@@ -87,6 +227,7 @@ export async function POST(
           discountCents,
           discountNote,
           totalDurationMin,
+          ...(targetClient && !freshAppt.clientId ? { clientId: targetClient.id } : {}),
           services: {
             create: selectedServices.map((s) => ({
               serviceId: s.id,
@@ -99,14 +240,13 @@ export async function POST(
         include: { services: true },
       });
 
-      // Award loyalty points (1 point per R$ 1,00) if not already awarded for this appointment
+      // Award loyalty points (1 point per R$ 1,00) on remaining paid total if not already awarded
       const pointsEarned = Math.floor(totalCents / 100);
-      if (pointsEarned > 0 && existing.status !== "COMPLETED") {
-        const targetClient = existing.clientId
-          ? await tx.client.findUnique({ where: { id: existing.clientId } })
-          : await tx.client.findUnique({ where: { phone: existing.clientPhone } });
-
-        if (targetClient) {
+      if (pointsEarned > 0 && !wasCompleted && targetClient) {
+        const alreadyAwarded = await tx.loyaltyTransaction.findFirst({
+          where: { appointmentId: appt.id, points: { gt: 0 } },
+        });
+        if (!alreadyAwarded) {
           await tx.client.update({
             where: { id: targetClient.id },
             data: { loyaltyPoints: { increment: pointsEarned } },
@@ -127,6 +267,9 @@ export async function POST(
 
     return NextResponse.json({ appointment: updated });
   } catch (error) {
+    if (error instanceof CheckoutRedemptionError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error("POST /api/admin/appointments/[id]/checkout error:", error);
     return NextResponse.json({ error: "Erro ao fechar comanda." }, { status: 500 });
   }

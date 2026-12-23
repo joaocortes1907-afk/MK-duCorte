@@ -8,25 +8,31 @@ export async function GET() {
     return NextResponse.json({ authenticated: false }, { status: 401 });
   }
 
-  const client = await prisma.client.findUnique({
-    where: { id: session.clientId },
-    select: {
-      id: true,
-      name: true,
-      phone: true,
-      email: true,
-      loyaltyPoints: true,
-      createdAt: true,
-      loyaltyTransactions: {
-        orderBy: { createdAt: "desc" },
-        take: 20,
+  const [client, rewards] = await Promise.all([
+    prisma.client.findUnique({
+      where: { id: session.clientId },
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        email: true,
+        loyaltyPoints: true,
+        createdAt: true,
+        loyaltyTransactions: {
+          orderBy: { createdAt: "desc" },
+          take: 20,
+        },
       },
-    },
-  });
+    }),
+    prisma.loyaltyReward.findMany({
+      where: { isActive: true },
+      orderBy: [{ sortOrder: "asc" }, { pointsCost: "asc" }],
+    }),
+  ]);
 
   if (!client) {
     return NextResponse.json({ authenticated: false }, { status: 401 });
   }
 
-  return NextResponse.json({ authenticated: true, client });
+  return NextResponse.json({ authenticated: true, client, rewards });
 }

@@ -19,6 +19,10 @@ import {
   CreditCard,
   ShieldAlert,
   Tag,
+  CalendarClock,
+  UserX,
+  Gift,
+  Award,
 } from "lucide-react";
 import {
   CANCEL_REASONS,
@@ -36,13 +40,23 @@ import {
   formatShopTimeBR,
   buildWhatsAppUrl,
 } from "@/lib/format";
-import { addDaysToDateString } from "@/lib/timezone";
+import { addDaysToDateString, toShopDateString, toShopTimeString } from "@/lib/timezone";
 
 interface ServiceItem {
   id: string;
   name: string;
   priceCents: number;
   durationMin: number;
+}
+
+interface LoyaltyReward {
+  id: string;
+  name: string;
+  description: string | null;
+  pointsCost: number;
+  discountCents: number;
+  isActive: boolean;
+  sortOrder: number;
 }
 
 interface AgendaAppointment {
@@ -60,6 +74,11 @@ interface AgendaAppointment {
   paymentMethod: PaymentMethod | null;
   cancelReason: string | null;
   source: string;
+  clientLoyaltyPoints?: number | null;
+  clientNoShowCount?: number;
+  clientNote?: string | null;
+  redeemedRewardId?: string | null;
+  redeemedPoints?: number;
   services: Array<{
     id: string;
     serviceId: string | null;
@@ -104,6 +123,7 @@ function StatusPill({ status }: { status: AppointmentStatus }) {
     COMPLETED: "bg-white/10 text-zinc-200 border-white/20",
     CANCELLED_CLIENT: "bg-[#EF4444]/15 text-[#EF4444] border-[#EF4444]/30",
     CANCELLED_BARBER: "bg-[#EF4444]/15 text-[#EF4444] border-[#EF4444]/30",
+    NO_SHOW: "border-orange-500/40 bg-orange-500/15 text-orange-300",
   };
   return (
     <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${map[status]}`}>
@@ -121,6 +141,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
   const [appointments, setAppointments] = useState<AgendaAppointment[]>([]);
   const [timeBlocks, setTimeBlocks] = useState<AgendaTimeBlock[]>([]);
   const [services, setServices] = useState<ServiceItem[]>([]);
+  const [rewards, setRewards] = useState<LoyaltyReward[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
@@ -150,8 +171,16 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
   const [checkoutDiscountInput, setCheckoutDiscountInput] = useState("");
   const [checkoutFinalInput, setCheckoutFinalInput] = useState("");
   const [checkoutDiscountNote, setCheckoutDiscountNote] = useState("");
+  const [selectedRewardId, setSelectedRewardId] = useState<string | null>(null);
   const [checkoutSaving, setCheckoutSaving] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
+  const [rescheduleTarget, setRescheduleTarget] = useState<AgendaAppointment | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState(initialDate);
+  const [rescheduleTime, setRescheduleTime] = useState("10:00");
+  const [rescheduleConflict, setRescheduleConflict] = useState(false);
+  const [rescheduleError, setRescheduleError] = useState<string | null>(null);
+  const [rescheduleSaving, setRescheduleSaving] = useState(false);
 
   const [cancelTarget, setCancelTarget] = useState<AgendaAppointment | null>(null);
   const [cancelReason, setCancelReason] = useState<string>(CANCEL_REASONS[0]);
@@ -177,6 +206,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
         setAppointments(data.appointments ?? []);
         setTimeBlocks(data.timeBlocks ?? []);
         setServices(data.services ?? []);
+        setRewards(data.rewards ?? []);
         setIsEmergencyClosed(Boolean(data.isEmergencyClosed));
         setEmergencyReason(data.emergencyReason ?? null);
         setRangeInfo({ startDate: data.startDate, endDate: data.endDate });
@@ -194,7 +224,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
     setDate((prev) => addDaysToDateString(prev, view === "week" ? dir * 7 : dir));
   };
 
-  const handleStatusChange = async (id: string, status: "IN_CHAIR" | "CONFIRMED") => {
+  const handleStatusChange = async (id: string, status: "IN_CHAIR" | "CONFIRMED" | "NO_SHOW") => {
     const res = await fetch(`/api/admin/appointments/${id}/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -202,6 +232,56 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
     });
     if (res.ok) {
       loadAgenda();
+    }
+  };
+
+  const handleMarkNoShow = async (appt: AgendaAppointment) => {
+    const confirmed = window.confirm(
+      `Confirmar que ${appt.clientName} faltou ao horário de ${formatShopTimeBR(appt.startAt)}? Isso marcará o agendamento como "Faltou" (No-Show).`
+    );
+    if (!confirmed) return;
+    await handleStatusChange(appt.id, "NO_SHOW");
+  };
+
+  const handleOpenReschedule = (appt: AgendaAppointment) => {
+    const startDateObj = new Date(appt.startAt);
+    setRescheduleTarget(appt);
+    setRescheduleDate(toShopDateString(startDateObj));
+    setRescheduleTime(toShopTimeString(startDateObj));
+    setRescheduleConflict(false);
+    setRescheduleError(null);
+  };
+
+  const handleRescheduleSubmit = async (e: React.FormEvent, allowOverlap = false) => {
+    e.preventDefault();
+    if (!rescheduleTarget) return;
+    setRescheduleSaving(true);
+    setRescheduleError(null);
+    try {
+      const res = await fetch(`/api/admin/appointments/${rescheduleTarget.id}/reschedule`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          date: rescheduleDate,
+          time: rescheduleTime,
+          allowOverlap,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (res.status === 409 && data.hasConflict) {
+          setRescheduleConflict(true);
+        }
+        setRescheduleError(data.error ?? "Erro ao reagendar horário.");
+        return;
+      }
+      setRescheduleTarget(null);
+      setRescheduleConflict(false);
+      loadAgenda();
+    } catch {
+      setRescheduleError("Erro de conexão ao reagendar.");
+    } finally {
+      setRescheduleSaving(false);
     }
   };
 
@@ -214,6 +294,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
     setCheckoutDiscountInput("");
     setCheckoutFinalInput("");
     setCheckoutDiscountNote("");
+    setSelectedRewardId(null);
     setCheckoutError(null);
   };
 
@@ -233,6 +314,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
             checkoutDiscountCents > 0 && checkoutDiscountNote.trim()
               ? checkoutDiscountNote.trim()
               : null,
+          redeemedRewardId: selectedRewardId,
         }),
       });
       const data = await res.json();
@@ -412,6 +494,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
   }
 
   const handleDiscountInputChange = (raw: string) => {
+    setSelectedRewardId(null);
     setCheckoutDiscountMode("discount");
     setCheckoutDiscountInput(raw);
     const parsed = parseBrlInputToCents(raw);
@@ -425,6 +508,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
   };
 
   const handleFinalInputChange = (raw: string) => {
+    setSelectedRewardId(null);
     setCheckoutDiscountMode("final");
     setCheckoutFinalInput(raw);
     const parsed = parseBrlInputToCents(raw);
@@ -439,10 +523,29 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
   };
 
   const handleClearDiscount = () => {
+    setSelectedRewardId(null);
     setCheckoutDiscountMode("discount");
     setCheckoutDiscountInput("");
     setCheckoutFinalInput("");
     setCheckoutDiscountNote("");
+  };
+
+  const handleToggleReward = (reward: LoyaltyReward) => {
+    if (selectedRewardId === reward.id) {
+      setSelectedRewardId(null);
+      setCheckoutDiscountMode("discount");
+      setCheckoutDiscountInput("");
+      setCheckoutFinalInput("");
+      setCheckoutDiscountNote("");
+      return;
+    }
+
+    const appliedDiscount = Math.min(reward.discountCents, checkoutSubtotalCents);
+    setSelectedRewardId(reward.id);
+    setCheckoutDiscountMode("discount");
+    setCheckoutDiscountInput(appliedDiscount > 0 ? formatCentsToBrlInput(appliedDiscount) : "");
+    setCheckoutFinalInput(formatCentsToBrlInput(Math.max(0, checkoutSubtotalCents - appliedDiscount)));
+    setCheckoutDiscountNote(`Resgate Fidelidade: ${reward.name}`);
   };
 
   const handleToggleCheckoutService = (serviceId: string, checked: boolean) => {
@@ -453,6 +556,17 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
     const nextSubtotal = services
       .filter((s) => nextIds.includes(s.id))
       .reduce((acc, s) => acc + s.priceCents, 0);
+
+    if (selectedRewardId) {
+      const reward = rewards.find((r) => r.id === selectedRewardId);
+      if (reward) {
+        const appliedDiscount = Math.min(reward.discountCents, nextSubtotal);
+        setCheckoutDiscountMode("discount");
+        setCheckoutDiscountInput(appliedDiscount > 0 ? formatCentsToBrlInput(appliedDiscount) : "");
+        setCheckoutFinalInput(formatCentsToBrlInput(Math.max(0, nextSubtotal - appliedDiscount)));
+        return;
+      }
+    }
 
     if (checkoutDiscountMode === "discount") {
       const parsed = parseBrlInputToCents(checkoutDiscountInput);
@@ -471,6 +585,8 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
       }
     }
   };
+
+  const activeRewards = rewards.filter((r) => r.isActive);
 
   return (
     <div className="space-y-6">
@@ -613,6 +729,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
             <option value="CONFIRMED">Confirmados</option>
             <option value="IN_CHAIR">Na cadeira</option>
             <option value="COMPLETED">Concluídos</option>
+            <option value="NO_SHOW">Faltou (No-Show)</option>
             <option value="CANCELLED_CLIENT">Cancelados (cliente)</option>
             <option value="CANCELLED_BARBER">Cancelados (imprevisto)</option>
           </select>
@@ -689,6 +806,17 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                       <h3 className="font-bold text-white text-base">{appt.clientName}</h3>
                       <StatusPill status={appt.status} />
                       <span className="font-mono text-[11px] text-[#f2b632]/85">{appt.bookingCode}</span>
+                      {appt.clientNoShowCount && appt.clientNoShowCount > 0 ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-orange-500/40 bg-orange-500/15 px-2 py-0.5 text-[10px] font-semibold text-orange-300 tabular-nums">
+                          ⚠ {appt.clientNoShowCount} falta(s)
+                        </span>
+                      ) : null}
+                      {appt.redeemedPoints && appt.redeemedPoints > 0 ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#f2b632]/40 bg-[#f2b632]/15 px-2 py-0.5 text-[10px] font-semibold text-[#f2b632] tabular-nums">
+                          <Gift className="h-2.5 w-2.5" aria-hidden="true" />
+                          Resgate: -{appt.redeemedPoints} pts
+                        </span>
+                      ) : null}
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-zinc-300 tabular-nums">
                       <span className="inline-flex items-center gap-1">
@@ -703,6 +831,16 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                     <p className="mt-1.5 text-xs text-zinc-200">
                       {appt.services.map((s) => s.serviceName).join(" + ")}
                     </p>
+                    {appt.clientNote && (
+                      <div className="mt-1.5">
+                        <span
+                          title={appt.clientNote}
+                          className="inline-flex max-w-full items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-zinc-200"
+                        >
+                          <span className="truncate">✂ {appt.clientNote}</span>
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -744,14 +882,32 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
               {/* Actions */}
               <div className="flex flex-wrap items-center gap-2 border-t border-[#242428] pt-3">
                 {appt.status === "CONFIRMED" && (
-                  <button
-                    type="button"
-                    onClick={() => handleStatusChange(appt.id, "IN_CHAIR")}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/15 px-3.5 text-xs font-bold text-[#F59E0B] hover:bg-[#F59E0B]/25"
-                  >
-                    <Play className="h-3.5 w-3.5" />
-                    Na Cadeira
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleStatusChange(appt.id, "IN_CHAIR")}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#F59E0B]/40 bg-[#F59E0B]/15 px-3.5 text-xs font-bold text-[#F59E0B] hover:bg-[#F59E0B]/25"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      Na Cadeira
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenReschedule(appt)}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#f2b632]/40 bg-[#f2b632]/10 px-3.5 text-xs font-semibold text-[#f2b632] hover:bg-[#f2b632]/20"
+                    >
+                      <CalendarClock className="h-3.5 w-3.5" />
+                      Reagendar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleMarkNoShow(appt)}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-orange-500/40 bg-orange-500/15 px-3.5 text-xs font-semibold text-orange-300 hover:bg-orange-500/25"
+                    >
+                      <UserX className="h-3.5 w-3.5" />
+                      Faltou
+                    </button>
+                  </>
                 )}
 
                 {(appt.status === "CONFIRMED" || appt.status === "IN_CHAIR") && (
@@ -1093,6 +1249,68 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
               </div>
             </div>
 
+            {/* Resgate de Fidelidade */}
+            {checkoutTarget.clientLoyaltyPoints != null && activeRewards.length > 0 && (
+              <div className="space-y-2.5 rounded-xl border border-[#f2b632]/30 bg-[#f2b632]/5 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#f2b632]">
+                    <Gift className="h-3.5 w-3.5" aria-hidden="true" />
+                    Resgate de Fidelidade
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#f2b632]/40 bg-black/60 px-2.5 py-0.5 text-[11px] font-bold text-[#f2b632] tabular-nums">
+                    <Award className="h-3 w-3" aria-hidden="true" />
+                    Saldo: {checkoutTarget.clientLoyaltyPoints} pts
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {activeRewards.map((reward) => {
+                    const balance = checkoutTarget.clientLoyaltyPoints ?? 0;
+                    const canRedeem = balance >= reward.pointsCost;
+                    const missing = reward.pointsCost - balance;
+                    const isSelected = selectedRewardId === reward.id;
+
+                    return (
+                      <button
+                        key={reward.id}
+                        type="button"
+                        disabled={!canRedeem}
+                        onClick={() => handleToggleReward(reward)}
+                        className={`flex flex-col items-start justify-between gap-1 rounded-xl border p-3 text-left transition ${
+                          isSelected
+                            ? "border-[#f2b632] bg-[#f2b632]/20 shadow-[0_0_14px_rgba(242,182,50,0.2)]"
+                            : canRedeem
+                              ? "border-white/15 bg-[#111113] hover:border-[#f2b632]/60"
+                              : "cursor-not-allowed border-[#242428] bg-[#111113]/50 opacity-55"
+                        }`}
+                      >
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-white">
+                            {reward.name}
+                          </span>
+                          <span className="shrink-0 text-[11px] font-bold text-[#f2b632] tabular-nums">
+                            {reward.pointsCost} pts
+                          </span>
+                        </div>
+                        <div className="flex w-full items-center justify-between gap-2 text-[11px]">
+                          <span className="text-zinc-400 tabular-nums">
+                            Desconto até {formatCurrencyBRL(reward.discountCents)}
+                          </span>
+                          {!canRedeem ? (
+                            <span className="font-semibold text-zinc-500 tabular-nums">
+                              Faltam {missing} pts
+                            </span>
+                          ) : isSelected ? (
+                            <span className="font-bold text-[#22C55E]">Selecionado</span>
+                          ) : null}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Desconto / Valor combinado */}
             <div className="space-y-2.5 rounded-xl border border-[#242428] bg-[#18181B] p-3.5">
               <div className="flex items-center justify-between gap-2">
@@ -1191,6 +1409,103 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
             >
               {checkoutSaving ? "Finalizando..." : "Confirmar Pagamento e Concluir"}
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Reagendar Atendimento */}
+      {rescheduleTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-white">Reagendar Horário</h2>
+                <p className="text-xs text-zinc-400">
+                  {rescheduleTarget.clientName} · {rescheduleTarget.bookingCode}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setRescheduleTarget(null);
+                  setRescheduleConflict(false);
+                  setRescheduleError(null);
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-[#18181B] hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-[#242428] bg-[#18181B] p-3 text-xs text-zinc-300">
+              Horário atual:{" "}
+              <strong className="text-white tabular-nums">
+                {formatShopDateBR(rescheduleTarget.startAt)} às{" "}
+                {formatShopTimeBR(rescheduleTarget.startAt)}
+              </strong>{" "}
+              ({formatDurationMin(rescheduleTarget.totalDurationMin)})
+            </div>
+
+            {rescheduleError && (
+              <div className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-3 text-xs text-red-200 space-y-2">
+                <p>{rescheduleError}</p>
+                {rescheduleConflict && (
+                  <button
+                    type="button"
+                    disabled={rescheduleSaving}
+                    onClick={(e) => handleRescheduleSubmit(e, true)}
+                    className="rounded-lg bg-[#F59E0B] px-3 py-1.5 text-xs font-bold text-[#09090B] hover:bg-amber-400"
+                  >
+                    Reagendar mesmo assim
+                  </button>
+                )}
+              </div>
+            )}
+
+            <form onSubmit={(e) => handleRescheduleSubmit(e, false)} className="space-y-3.5">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Nova Data
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={rescheduleDate}
+                    onChange={(e) => {
+                      setRescheduleDate(e.target.value);
+                      setRescheduleConflict(false);
+                      setRescheduleError(null);
+                    }}
+                    className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white focus:border-[#f2b632] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Novo Horário
+                  </label>
+                  <input
+                    type="time"
+                    required
+                    value={rescheduleTime}
+                    onChange={(e) => {
+                      setRescheduleTime(e.target.value);
+                      setRescheduleConflict(false);
+                      setRescheduleError(null);
+                    }}
+                    className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white focus:border-[#f2b632] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={rescheduleSaving}
+                className="mk-btn-gold w-full min-h-[46px] rounded-full text-xs font-bold uppercase tracking-wider disabled:opacity-50"
+              >
+                {rescheduleSaving ? "Reagendando..." : "Confirmar Novo Horário"}
+              </button>
+            </form>
           </div>
         </div>
       )}

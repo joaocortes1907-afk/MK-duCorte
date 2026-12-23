@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   CalendarDays,
+  Users,
   BarChart3,
   Scissors,
   Clock,
@@ -14,6 +15,7 @@ import { BrandMark } from "@/components/ui/BrandMark";
 
 const NAV_ITEMS = [
   { href: "/admin/agenda", label: "Agenda", icon: CalendarDays },
+  { href: "/admin/clientes", label: "Clientes", icon: Users },
   { href: "/admin/financeiro", label: "Financeiro", icon: BarChart3 },
   { href: "/admin/servicos", label: "Serviços", icon: Scissors },
   { href: "/admin/horarios", label: "Horários", icon: Clock },
@@ -115,7 +117,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Fixed Bottom Navigation */}
       <nav aria-label="Navegação mobile" className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-black/90 backdrop-blur-md lg:hidden">
-        <div className="grid grid-cols-4">
+        <div className="grid grid-cols-5">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = pathname.startsWith(item.href);
@@ -124,7 +126,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex min-h-[60px] flex-col items-center justify-center gap-1 text-[11px] font-semibold transition ${
+                className={`relative flex min-h-[60px] flex-col items-center justify-center gap-1 text-[10px] sm:text-[11px] font-semibold transition ${
                   active ? "text-[#f2b632]" : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >

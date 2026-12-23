@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
   Calendar,
+  CalendarClock,
   Clock,
   Search,
+  X,
   XCircle,
   MessageCircle,
   Loader2,
@@ -23,7 +25,18 @@ import {
   formatShopDateBR,
   formatShopTimeBR,
 } from "@/lib/format";
-import { STATUS_LABELS, type AppointmentStatus } from "@/domain/types";
+import {
+  addDaysToDateString,
+  getDayOfWeek,
+  toShopDateString,
+} from "@/lib/timezone";
+import { DAY_SHORT_PT, STATUS_LABELS, type AppointmentStatus } from "@/domain/types";
+
+interface AvailabilitySlot {
+  time: string;
+  startAt: string;
+  endAt: string;
+}
 
 interface ClientAppointmentItem {
   id: string;
@@ -53,6 +66,7 @@ function StatusBadge({ status }: { status: AppointmentStatus }) {
     COMPLETED: "bg-white/10 text-zinc-200 border-white/20",
     CANCELLED_CLIENT: "bg-[#EF4444]/15 text-[#EF4444] border-[#EF4444]/30",
     CANCELLED_BARBER: "bg-[#EF4444]/15 text-[#EF4444] border-[#EF4444]/30",
+    NO_SHOW: "bg-orange-500/15 text-orange-400 border-orange-500/30",
   };
   return (
     <span
@@ -78,6 +92,162 @@ export function MyAppointmentsClient({
   const [searchError, setSearchError] = useState<string | null>(null);
   const [cancellingCode, setCancellingCode] = useState<string | null>(null);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+
+  // Reschedule modal state
+  const [rescheduleTarget, setRescheduleTarget] = useState<ClientAppointmentItem | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState("");
+  const [rescheduleTime, setRescheduleTime] = useState("");
+  const [availableSlots, setAvailableSlots] = useState<AvailabilitySlot[]>([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [slotsNotice, setSlotsNotice] = useState<string | null>(null);
+  const [rescheduling, setRescheduling] = useState(false);
+  const [rescheduleError, setRescheduleError] = useState<string | null>(null);
+
+  const upcomingDates = useMemo(() => {
+    const todayStr = toShopDateString(new Date());
+    return Array.from({ length: 31 }, (_, index) => {
+      const dateStr = addDaysToDateString(todayStr, index);
+      const [, month, day] = dateStr.split("-");
+      const dow = getDayOfWeek(dateStr);
+      const dayLabel =
+        index === 0 ? "Hoje" : index === 1 ? "Amanhã" : DAY_SHORT_PT[dow] ?? "";
+      return {
+        dateStr,
+        dayLabel,
+        shortDate: `${day}/${month}`,
+      };
+    });
+  }, []);
+
+  const openRescheduleModal = (appt: ClientAppointmentItem) => {
+    const todayStr = toShopDateString(new Date());
+    const maxDateStr = addDaysToDateString(todayStr, 30);
+    const apptDateStr = toShopDateString(new Date(appt.startAt));
+    const initialDate =
+      apptDateStr >= todayStr && apptDateStr <= maxDateStr ? apptDateStr : todayStr;
+
+    setRescheduleTarget(appt);
+    setRescheduleDate(initialDate);
+    setRescheduleTime("");
+    setAvailableSlots([]);
+    setSlotsNotice(null);
+    setRescheduleError(null);
+  };
+
+  const closeRescheduleModal = () => {
+    if (rescheduling) return;
+    setRescheduleTarget(null);
+    setRescheduleError(null);
+  };
+
+  useEffect(() => {
+    if (!rescheduleTarget || !rescheduleDate) return;
+    const controller = new AbortController();
+    setLoadingSlots(true);
+    setAvailableSlots([]);
+    setRescheduleTime("");
+    setSlotsNotice(null);
+    setRescheduleError(null);
+
+    const fetchSlots = async () => {
+      try {
+        const res = await fetch(
+          `/api/availability?date=${encodeURIComponent(rescheduleDate)}&durationMin=${encodeURIComponent(String(rescheduleTarget.totalDurationMin))}`,
+          { signal: controller.signal }
+        );
+        const data = await res.json();
+        if (controller.signal.aborted) return;
+
+        if (!res.ok) {
+          setSlotsNotice(data.error ?? "Não foi possível carregar os horários.");
+          return;
+        }
+        if (data.isEmergencyClosed) {
+          setSlotsNotice(
+            data.emergencyReason
+              ? `Barbearia fechada: ${data.emergencyReason}`
+              : "A barbearia está fechada temporariamente nesta data."
+          );
+          return;
+        }
+        const slots: AvailabilitySlot[] = Array.isArray(data.slots) ? data.slots : [];
+        setAvailableSlots(slots);
+        if (slots.length === 0) {
+          setSlotsNotice(
+            data.isOpen === false
+              ? "A barbearia não funciona neste dia."
+              : "Nenhum horário disponível nesta data."
+          );
+        }
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") return;
+        setSlotsNotice("Erro de conexão ao buscar horários.");
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoadingSlots(false);
+        }
+      }
+    };
+
+    fetchSlots();
+    return () => controller.abort();
+  }, [rescheduleTarget, rescheduleDate]);
+
+  const handleConfirmReschedule = async () => {
+    if (!rescheduleTarget || !rescheduleDate || !rescheduleTime) return;
+    setRescheduling(true);
+    setRescheduleError(null);
+    setActionFeedback(null);
+
+    const selectedSlot = availableSlots.find((s) => s.time === rescheduleTime);
+
+    try {
+      const res = await fetch(
+        `/api/appointments/${encodeURIComponent(rescheduleTarget.bookingCode)}/reschedule`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            phone: rescheduleTarget.clientPhone,
+            date: rescheduleDate,
+            time: rescheduleTime,
+          }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setRescheduleError(data.error ?? "Não foi possível reagendar. Tente outro horário.");
+        return;
+      }
+
+      const newStartAt: string =
+        data.appointment?.startAt ?? data.startAt ?? selectedSlot?.startAt ?? rescheduleTarget.startAt;
+      const newEndAt: string =
+        data.appointment?.endAt ?? data.endAt ?? selectedSlot?.endAt ?? rescheduleTarget.endAt;
+
+      setAppointments((prev) =>
+        prev.map((item) =>
+          item.bookingCode === rescheduleTarget.bookingCode
+            ? {
+                ...item,
+                startAt: newStartAt,
+                endAt: newEndAt,
+              }
+            : item
+        )
+      );
+
+      const bookingCode = rescheduleTarget.bookingCode;
+      setRescheduleTarget(null);
+      setActionFeedback(
+        `Agendamento ${bookingCode} reagendado para ${formatShopDateBR(newStartAt)} às ${formatShopTimeBR(newStartAt)}.`
+      );
+    } catch {
+      setRescheduleError("Erro de conexão ao reagendar.");
+    } finally {
+      setRescheduling(false);
+    }
+  };
 
   const fetchSaved = useCallback(async () => {
     if (loggedClientName) {
@@ -360,19 +530,30 @@ export function MyAppointmentsClient({
                   {isFutureConfirmed && (
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                       {appt.canCancelOnline ? (
-                        <button
-                          type="button"
-                          disabled={cancellingCode === appt.bookingCode}
-                          onClick={() => handleCancel(appt)}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 text-xs font-semibold text-[#EF4444] transition hover:bg-[#EF4444]/20 disabled:opacity-50"
-                        >
-                          {cancellingCode === appt.bookingCode ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <XCircle className="h-4 w-4" />
-                          )}
-                          Cancelar Agendamento
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={cancellingCode === appt.bookingCode}
+                            onClick={() => openRescheduleModal(appt)}
+                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#f2b632]/40 bg-[#f2b632]/10 px-4 text-xs font-semibold text-[#f2b632] transition hover:bg-[#f2b632]/20 disabled:opacity-50"
+                          >
+                            <CalendarClock className="h-4 w-4" aria-hidden="true" />
+                            Reagendar
+                          </button>
+                          <button
+                            type="button"
+                            disabled={cancellingCode === appt.bookingCode}
+                            onClick={() => handleCancel(appt)}
+                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 px-4 text-xs font-semibold text-[#EF4444] transition hover:bg-[#EF4444]/20 disabled:opacity-50"
+                          >
+                            {cancellingCode === appt.bookingCode ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <XCircle className="h-4 w-4" />
+                            )}
+                            Cancelar Agendamento
+                          </button>
+                        </div>
                       ) : (
                         <div className="flex-1 rounded-xl border border-[#F59E0B]/30 bg-[#F59E0B]/10 p-3 text-xs text-amber-200">
                           {appt.cancelBlockReason ||
@@ -397,6 +578,165 @@ export function MyAppointmentsClient({
           )}
         </section>
       </main>
+
+      {/* Modal: Reagendar Agendamento */}
+      {rescheduleTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reschedule-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+        >
+          <div className="mk-card-glass w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-[#f2b632]/30 p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f2b632]">
+                  Reagendamento Rápido
+                </p>
+                <h2 id="reschedule-modal-title" className="mt-0.5 text-lg font-bold text-white">
+                  Reagendar {rescheduleTarget.bookingCode}
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Fechar modal"
+                onClick={closeRescheduleModal}
+                disabled={rescheduling}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/10 hover:text-white disabled:opacity-50"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Current appointment summary */}
+            <div className="rounded-xl border border-white/10 bg-black/60 p-3.5 space-y-1.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-zinc-300 tabular-nums">
+                <span className="text-zinc-400">Horário atual:</span>
+                <span className="font-semibold text-white">
+                  {formatShopDateBR(rescheduleTarget.startAt)} às{" "}
+                  {formatShopTimeBR(rescheduleTarget.startAt)} ·{" "}
+                  {formatDurationMin(rescheduleTarget.totalDurationMin)}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-zinc-300">
+                <span className="text-zinc-400">Serviços:</span>
+                <span className="text-right font-medium text-zinc-200">
+                  {rescheduleTarget.services.map((s) => s.serviceName).join(", ")}
+                </span>
+              </div>
+            </div>
+
+            {/* Date selector (next 30 days) */}
+            <div className="space-y-2">
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                Escolha a nova data
+              </label>
+              <div className="flex gap-2 overflow-x-auto pb-2">
+                {upcomingDates.map((d) => {
+                  const isSelected = rescheduleDate === d.dateStr;
+                  return (
+                    <button
+                      key={d.dateStr}
+                      type="button"
+                      onClick={() => setRescheduleDate(d.dateStr)}
+                      className={`shrink-0 min-w-[74px] rounded-xl border px-3 py-2 text-center transition tabular-nums ${
+                        isSelected
+                          ? "border-[#f2b632] bg-[#f2b632] text-black shadow-[0_0_16px_rgba(242,182,50,0.3)]"
+                          : "border-white/15 bg-black/70 text-zinc-300 hover:border-[#f2b632]/60 hover:text-white"
+                      }`}
+                    >
+                      <span
+                        className={`block text-[10px] font-bold uppercase tracking-wider ${
+                          isSelected ? "text-black/80" : "text-zinc-400"
+                        }`}
+                      >
+                        {d.dayLabel}
+                      </span>
+                      <span className="block text-sm font-bold">{d.shortDate}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Available time slots */}
+            <div className="space-y-2">
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                Horários disponíveis
+              </label>
+              {loadingSlots ? (
+                <div className="flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-black/50 py-8 text-xs text-zinc-300">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#f2b632]" aria-hidden="true" />
+                  Buscando horários disponíveis...
+                </div>
+              ) : availableSlots.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-white/15 bg-black/40 p-5 text-center text-xs text-zinc-400">
+                  {slotsNotice ?? "Nenhum horário disponível nesta data."}
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 max-h-52 overflow-y-auto pr-1">
+                  {availableSlots.map((slot) => {
+                    const isSelected = rescheduleTime === slot.time;
+                    return (
+                      <button
+                        key={slot.time}
+                        type="button"
+                        onClick={() => {
+                          setRescheduleTime(slot.time);
+                          setRescheduleError(null);
+                        }}
+                        className={`min-h-[42px] rounded-xl border text-xs font-bold tabular-nums transition ${
+                          isSelected
+                            ? "border-[#f2b632] bg-[#f2b632] text-black shadow-[0_0_14px_rgba(242,182,50,0.3)]"
+                            : "border-white/15 bg-black/70 text-zinc-200 hover:border-[#f2b632]/60 hover:text-white"
+                        }`}
+                      >
+                        {slot.time}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {rescheduleError && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-3 text-xs text-red-200"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 text-[#EF4444]" aria-hidden="true" />
+                <span>{rescheduleError}</span>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={closeRescheduleModal}
+                disabled={rescheduling}
+                className="min-h-[46px] flex-1 rounded-full border border-white/15 bg-black/70 px-4 text-xs font-semibold uppercase tracking-wider text-zinc-300 transition hover:border-white/30 hover:text-white disabled:opacity-50"
+              >
+                Voltar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmReschedule}
+                disabled={rescheduling || !rescheduleTime}
+                className="mk-btn-gold min-h-[46px] flex-[1.4] inline-flex items-center justify-center gap-2 rounded-full px-4 text-xs font-bold uppercase tracking-wider disabled:opacity-50"
+              >
+                {rescheduling ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Reagendando...
+                  </>
+                ) : (
+                  "Confirmar Novo Horário"
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

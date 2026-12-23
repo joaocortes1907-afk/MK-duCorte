@@ -287,6 +287,30 @@ async function main() {
     });
   }
 
+  const existingRewardsCount = await prisma.loyaltyReward.count();
+  if (existingRewardsCount === 0) {
+    await prisma.loyaltyReward.createMany({
+      data: [
+        {
+          name: "Barba Grátis",
+          description: "Resgate 1 serviço de Barba por conta da casa (desconto de R$ 30,00).",
+          pointsCost: 200,
+          discountCents: 3000,
+          isActive: true,
+          sortOrder: 1,
+        },
+        {
+          name: "Corte Grátis",
+          description: "Resgate 1 serviço de Corte por conta da casa (desconto de R$ 40,00).",
+          pointsCost: 300,
+          discountCents: 4000,
+          isActive: true,
+          sortOrder: 2,
+        },
+      ],
+    });
+  }
+
   console.log("Seed da MK duCorte concluído com sucesso!");
 }
 

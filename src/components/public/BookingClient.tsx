@@ -21,6 +21,8 @@ import {
   CalendarCheck,
   Loader2,
   User,
+  Menu,
+  X,
 } from "lucide-react";
 import { DAY_NAMES_PT, DAY_SHORT_PT } from "@/domain/types";
 import { maskBrPhoneInput, formatBrPhone } from "@/domain/phone";
@@ -226,6 +228,16 @@ export function BookingClient({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<ConfirmedBooking | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
 
   const hoursByDay = useMemo(() => {
     const map = new Map<number, PublicBusinessHour>();
@@ -452,8 +464,15 @@ export function BookingClient({
         </div>
 
         {/* Navegação */}
-        <header className="mk-nav" data-scrolled={scrolled}>
-          <Link href="/" onClick={confirmed ? resetFlow : undefined} className="mk-brand">
+        <header className="mk-nav" data-scrolled={scrolled || mobileMenuOpen}>
+          <Link
+            href="/"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              if (confirmed) resetFlow();
+            }}
+            className="mk-brand"
+          >
             <img src="/logo-mk.jpg" alt="" />
             <span>MK duCorte</span>
           </Link>
@@ -475,8 +494,53 @@ export function BookingClient({
             <Link href="/admin" title="Painel do Barbeiro" className="mk-hide-sm">
               Painel
             </Link>
+            <button
+              type="button"
+              className="mk-menu-btn mk-only-sm"
+              aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mk-mobile-drawer"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+            >
+              {mobileMenuOpen ? <X size={16} aria-hidden="true" /> : <Menu size={16} aria-hidden="true" />}
+            </button>
           </nav>
         </header>
+
+        {/* Menu Mobile */}
+        {mobileMenuOpen && (
+          <>
+            <div
+              className="mk-mobile-backdrop"
+              aria-hidden="true"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <nav
+              id="mk-mobile-drawer"
+              className="mk-mobile-drawer"
+              aria-label="Menu mobile"
+            >
+              <a href="#sobre" onClick={() => setMobileMenuOpen(false)}>
+                A barbearia
+              </a>
+              <a href="#servicos" onClick={() => setMobileMenuOpen(false)}>
+                Serviços
+              </a>
+              <a href="#local" onClick={() => setMobileMenuOpen(false)}>
+                Onde estamos
+              </a>
+              <Link href="/meus-agendamentos" onClick={() => setMobileMenuOpen(false)}>
+                Meus Agendamentos
+              </Link>
+              <Link href="/perfil" onClick={() => setMobileMenuOpen(false)}>
+                Perfil
+              </Link>
+              <Link href="/admin" onClick={() => setMobileMenuOpen(false)}>
+                Painel do Barbeiro
+              </Link>
+            </nav>
+          </>
+        )}
 
         {/* Alerta de emergência */}
         {isClosed && (

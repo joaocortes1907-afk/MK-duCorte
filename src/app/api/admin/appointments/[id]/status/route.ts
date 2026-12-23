@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 
 const statusPatchSchema = z.object({
-  status: z.enum(["CONFIRMED", "IN_CHAIR"]),
+  status: z.enum(["CONFIRMED", "IN_CHAIR", "NO_SHOW"]),
 });
 
 export async function PATCH(

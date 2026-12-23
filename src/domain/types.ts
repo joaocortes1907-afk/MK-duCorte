@@ -4,6 +4,7 @@ export const APPOINTMENT_STATUSES = [
   "COMPLETED",
   "CANCELLED_CLIENT",
   "CANCELLED_BARBER",
+  "NO_SHOW",
 ] as const;
 
 export type AppointmentStatus = (typeof APPOINTMENT_STATUSES)[number];
@@ -35,6 +36,7 @@ export const STATUS_LABELS: Record<AppointmentStatus, string> = {
   COMPLETED: "Concluído",
   CANCELLED_CLIENT: "Cancelado pelo cliente",
   CANCELLED_BARBER: "Cancelado por imprevisto",
+  NO_SHOW: "Faltou",
 };
 
 export const CANCEL_REASONS = [

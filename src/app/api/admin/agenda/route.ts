@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
         ? getShopWeekBounds(dateStr)
         : { ...getShopDayBounds(dateStr), startDateStr: dateStr, endDateStr: dateStr };
 
-    const [appointments, timeBlocks, settings, services] = await Promise.all([
+    const [appointments, timeBlocks, settings, services, rewards] = await Promise.all([
       prisma.appointment.findMany({
         where: {
           startAt: { lt: bounds.end },
@@ -46,7 +46,80 @@ export async function GET(request: NextRequest) {
         where: { isActive: true },
         orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       }),
+      prisma.loyaltyReward.findMany({
+        where: { isActive: true },
+        orderBy: [{ sortOrder: "asc" }, { pointsCost: "asc" }],
+      }),
     ]);
+
+    const uniquePhones = Array.from(new Set(appointments.map((a) => a.clientPhone)));
+    const uniqueClientIds = Array.from(
+      new Set(
+        appointments
+          .map((a) => a.clientId)
+          .filter((id): id is string => typeof id === "string" && id.length > 0)
+      )
+    );
+
+    const clientOrConditions = [
+      ...(uniqueClientIds.length > 0 ? [{ id: { in: uniqueClientIds } }] : []),
+      ...(uniquePhones.length > 0 ? [{ phone: { in: uniquePhones } }] : []),
+    ];
+
+    const [clients, noShowGroups, customerNotes] = await Promise.all([
+      clientOrConditions.length > 0
+        ? prisma.client.findMany({
+            where: { OR: clientOrConditions },
+            select: { id: true, phone: true, loyaltyPoints: true },
+          })
+        : Promise.resolve([]),
+      uniquePhones.length > 0
+        ? prisma.appointment.groupBy({
+            by: ["clientPhone"],
+            where: {
+              clientPhone: { in: uniquePhones },
+              status: "NO_SHOW",
+            },
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
+      uniquePhones.length > 0
+        ? prisma.customerNote.findMany({
+            where: { phone: { in: uniquePhones } },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const clientPointsById = new Map<string, number>();
+    const clientPointsByPhone = new Map<string, number>();
+    for (const c of clients) {
+      clientPointsById.set(c.id, c.loyaltyPoints);
+      clientPointsByPhone.set(c.phone, c.loyaltyPoints);
+    }
+
+    const noShowCountByPhone = new Map<string, number>();
+    for (const group of noShowGroups) {
+      noShowCountByPhone.set(group.clientPhone, group._count._all);
+    }
+
+    const noteByPhone = new Map<string, string>();
+    for (const note of customerNotes) {
+      noteByPhone.set(note.phone, note.notes);
+    }
+
+    const enrichedAppointments = appointments.map((appt) => {
+      const points =
+        (appt.clientId ? clientPointsById.get(appt.clientId) : undefined) ??
+        clientPointsByPhone.get(appt.clientPhone) ??
+        null;
+
+      return {
+        ...appt,
+        clientLoyaltyPoints: points,
+        clientNoShowCount: noShowCountByPhone.get(appt.clientPhone) ?? 0,
+        clientNote: noteByPhone.get(appt.clientPhone) ?? null,
+      };
+    });
 
     return NextResponse.json({
       view,
@@ -55,9 +128,10 @@ export async function GET(request: NextRequest) {
       endDate: bounds.endDateStr,
       isEmergencyClosed: settings?.isEmergencyClosed ?? false,
       emergencyReason: settings?.emergencyReason ?? null,
-      appointments,
+      appointments: enrichedAppointments,
       timeBlocks,
       services,
+      rewards,
     });
   } catch (error) {
     console.error("GET /api/admin/agenda error:", error);

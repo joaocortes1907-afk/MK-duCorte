@@ -71,6 +71,7 @@ export const checkoutSchema = z.object({
   }),
   discountCents: z.number().int().min(0, "O desconto não pode ser negativo.").optional().default(0),
   discountNote: z.string().trim().max(120, "A observação pode ter no máximo 120 caracteres.").optional().nullable(),
+  redeemedRewardId: z.string().min(1).optional().nullable(),
 });
 
 export const barberCancelSchema = z.object({
@@ -119,4 +120,28 @@ export const updateSettingsSchema = z.object({
       })
     )
     .optional(),
+});
+
+export const clientRescheduleSchema = z.object({
+  phone: brPhoneSchema.optional(),
+  date: z.string().regex(dateRegex, "Data inválida (use YYYY-MM-DD)."),
+  time: z.string().regex(timeRegex, "Horário inválido (use HH:mm)."),
+});
+
+export const adminRescheduleSchema = z.object({
+  date: z.string().regex(dateRegex, "Data inválida (use YYYY-MM-DD)."),
+  time: z.string().regex(timeRegex, "Horário inválido (use HH:mm)."),
+  allowOverlap: z.boolean().optional().default(false),
+});
+
+export const customerNoteSchema = z.object({
+  notes: z.string().trim().max(500, "A ficha técnica pode ter no máximo 500 caracteres."),
+});
+
+export const loyaltyRewardUpdateSchema = z.object({
+  name: z.string().trim().min(2, "Informe o nome da recompensa.").max(80).optional(),
+  description: z.string().trim().max(200).optional().nullable(),
+  pointsCost: z.number().int().min(10, "Mínimo de 10 pontos.").max(100000).optional(),
+  discountCents: z.number().int().min(100, "Valor mínimo R$ 1,00.").optional(),
+  isActive: z.boolean().optional(),
 });

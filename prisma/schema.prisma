@@ -97,6 +97,8 @@ model Appointment {
   totalCents       Int
   discountCents    Int                  @default(0)
   discountNote     String?
+  redeemedRewardId String?
+  redeemedPoints   Int                  @default(0)
   totalDurationMin Int
   status           String               @default("CONFIRMED")
   paymentMethod    String?
@@ -147,4 +149,22 @@ model Expense {
   updatedAt   DateTime @updatedAt
 
   @@index([date])
+}
+
+model LoyaltyReward {
+  id            String   @id @default(cuid())
+  name          String
+  description   String?
+  pointsCost    Int
+  discountCents Int
+  isActive      Boolean  @default(true)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model CustomerNote {
+  phone     String   @id
+  notes     String
+  updatedAt DateTime @updatedAt
 }
