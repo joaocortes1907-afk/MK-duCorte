@@ -201,3 +201,16 @@ Variáveis obrigatórias na Vercel (**Settings → Environment Variables**):
 
 - **[`REQUISITOS.md`](./REQUISITOS.md):** especificação completa de Requisitos Funcionais (`RF`), Regras de Negócio (`RN`), Requisitos Não-Funcionais (`RNF`) e matriz de verificação.
 - **[`DOCUMENTACAO.md`](./DOCUMENTACAO.md):** visão técnica resumida e roteiro de demonstração do sistema.
+---
+
+<div align="center">
+
+**TRILLO**
+
+*Nós construímos a travessia.*
+
+Desenvolvimento e tecnologia.
+
+© 2026 TRILLO. Todos os direitos reservados.
+
+</div>
