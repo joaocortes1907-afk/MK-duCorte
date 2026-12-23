@@ -490,9 +490,6 @@ export function BookingClient({
               Meus Agendamentos
             </Link>
             <Link href="/perfil">Perfil</Link>
-            <Link href="/admin" title="Painel do Barbeiro" className="mk-hide-sm">
-              Painel
-            </Link>
             <button
               type="button"
               className="mk-menu-btn mk-only-sm"
@@ -535,9 +532,6 @@ export function BookingClient({
               <a href="#local" onClick={() => setMobileMenuOpen(false)}>
                 Onde estamos
               </a>
-              <Link href="/admin" onClick={() => setMobileMenuOpen(false)}>
-                Painel do Barbeiro
-              </Link>
             </nav>
           </>
         )}
