@@ -21,7 +21,7 @@ import {
   CalendarCheck,
   Loader2,
   User,
-  Menu,
+  MoreVertical,
   X,
 } from "lucide-react";
 import { DAY_NAMES_PT, DAY_SHORT_PT } from "@/domain/types";
@@ -486,9 +486,8 @@ export function BookingClient({
             <a href="#local" className="mk-hide-sm">
               Onde estamos
             </a>
-            <Link href="/meus-agendamentos">
-              <span className="mk-hide-sm">Meus Agendamentos</span>
-              <span className="mk-only-sm">Agenda</span>
+            <Link href="/meus-agendamentos" className="mk-hide-sm">
+              Meus Agendamentos
             </Link>
             <Link href="/perfil">Perfil</Link>
             <Link href="/admin" title="Painel do Barbeiro" className="mk-hide-sm">
@@ -497,12 +496,16 @@ export function BookingClient({
             <button
               type="button"
               className="mk-menu-btn mk-only-sm"
-              aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
+              aria-label={mobileMenuOpen ? "Fechar menu" : "Mais opções"}
               aria-expanded={mobileMenuOpen}
               aria-controls="mk-mobile-drawer"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
             >
-              {mobileMenuOpen ? <X size={16} aria-hidden="true" /> : <Menu size={16} aria-hidden="true" />}
+              {mobileMenuOpen ? (
+                <X size={16} aria-hidden="true" />
+              ) : (
+                <MoreVertical size={16} aria-hidden="true" />
+              )}
             </button>
           </nav>
         </header>
@@ -520,6 +523,9 @@ export function BookingClient({
               className="mk-mobile-drawer"
               aria-label="Menu mobile"
             >
+              <Link href="/meus-agendamentos" onClick={() => setMobileMenuOpen(false)}>
+                Meus Agendamentos
+              </Link>
               <a href="#sobre" onClick={() => setMobileMenuOpen(false)}>
                 A barbearia
               </a>
@@ -529,12 +535,6 @@ export function BookingClient({
               <a href="#local" onClick={() => setMobileMenuOpen(false)}>
                 Onde estamos
               </a>
-              <Link href="/meus-agendamentos" onClick={() => setMobileMenuOpen(false)}>
-                Meus Agendamentos
-              </Link>
-              <Link href="/perfil" onClick={() => setMobileMenuOpen(false)}>
-                Perfil
-              </Link>
               <Link href="/admin" onClick={() => setMobileMenuOpen(false)}>
                 Painel do Barbeiro
               </Link>
