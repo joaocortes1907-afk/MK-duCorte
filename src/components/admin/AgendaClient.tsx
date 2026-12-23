@@ -195,6 +195,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
   const [checkoutFinalInput, setCheckoutFinalInput] = useState("");
   const [checkoutDiscountNote, setCheckoutDiscountNote] = useState("");
   const [selectedRewardId, setSelectedRewardId] = useState<string | null>(null);
+  const [cashReceivedInput, setCashReceivedInput] = useState("");
   const [checkoutSaving, setCheckoutSaving] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
@@ -330,6 +331,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
     setCheckoutFinalInput("");
     setCheckoutDiscountNote("");
     setSelectedRewardId(null);
+    setCashReceivedInput("");
     setCheckoutError(null);
   };
 
@@ -529,6 +531,13 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
       }
     }
   }
+
+  const cashReceivedCents =
+    checkoutPayment === "CASH" ? parseBrlInputToCents(cashReceivedInput) : null;
+  const cashChangeCents =
+    cashReceivedCents !== null && !Number.isNaN(cashReceivedCents)
+      ? cashReceivedCents - checkoutTotalCents
+      : null;
 
   const handleDiscountInputChange = (raw: string) => {
     setSelectedRewardId(null);
@@ -1352,7 +1361,10 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                   <button
                     key={method}
                     type="button"
-                    onClick={() => setCheckoutPayment(method)}
+                    onClick={() => {
+                      setCheckoutPayment(method);
+                      if (method !== "CASH") setCashReceivedInput("");
+                    }}
                     className={`min-h-[44px] rounded-xl border px-3 text-xs font-bold transition ${
                       checkoutPayment === method
                         ? "border-[#f2b632] bg-[#f2b632] text-black shadow-[0_0_16px_rgba(242,182,50,0.3)]"
@@ -1364,6 +1376,78 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                 ))}
               </div>
             </div>
+
+            {/* Calculadora de Troco (Dinheiro) */}
+            {checkoutPayment === "CASH" && checkoutTotalCents > 0 && (
+              <div className="space-y-2.5 rounded-xl border border-[#f2b632]/35 bg-[#f2b632]/5 p-3.5 tabular-nums">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#f2b632]">
+                    Troco (Dinheiro)
+                  </p>
+                  {cashReceivedInput && (
+                    <button
+                      type="button"
+                      onClick={() => setCashReceivedInput("")}
+                      className="text-[11px] font-semibold text-zinc-400 hover:text-white underline underline-offset-2"
+                    >
+                      Limpar
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex-1 min-w-[140px]">
+                    <label className="mb-1 block text-[11px] text-zinc-400">
+                      Valor entregue pelo cliente (R$)
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={cashReceivedInput}
+                      onChange={(e) => setCashReceivedInput(e.target.value)}
+                      placeholder="Ex: 100,00"
+                      className="w-full min-h-[42px] rounded-xl border border-[#242428] bg-[#111113] px-3 text-sm text-white placeholder:text-zinc-600 focus:border-[#f2b632] focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex items-end gap-1.5 pt-4">
+                    {[5000, 10000, 20000].map((billCents) => (
+                      <button
+                        key={billCents}
+                        type="button"
+                        onClick={() => setCashReceivedInput(formatCentsToBrlInput(billCents))}
+                        className="min-h-[42px] rounded-xl border border-[#f2b632]/40 bg-[#111113] px-2.5 text-xs font-bold text-[#f2b632] transition hover:bg-[#f2b632] hover:text-black"
+                      >
+                        R$ {billCents / 100}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {cashReceivedCents !== null && Number.isNaN(cashReceivedCents) && (
+                  <p className="text-xs font-medium text-[#EF4444]">
+                    Informe um valor válido (ex: 100,00).
+                  </p>
+                )}
+
+                {cashChangeCents !== null && cashChangeCents >= 0 && (
+                  <div className="flex items-center justify-between rounded-xl border border-[#22C55E]/35 bg-[#22C55E]/10 px-3 py-2">
+                    <span className="text-xs font-semibold text-zinc-200">Troco a devolver</span>
+                    <span className="text-base font-extrabold text-[#22C55E]">
+                      {formatCurrencyBRL(cashChangeCents)}
+                    </span>
+                  </div>
+                )}
+
+                {cashChangeCents !== null && cashChangeCents < 0 && (
+                  <div className="flex items-center justify-between rounded-xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 px-3 py-2">
+                    <span className="text-xs font-semibold text-amber-200">Valor insuficiente</span>
+                    <span className="text-xs font-bold text-[#F59E0B]">
+                      Faltam {formatCurrencyBRL(Math.abs(cashChangeCents))}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Resgate de Fidelidade */}
             {checkoutTarget.clientLoyaltyPoints != null && activeRewards.length > 0 && (

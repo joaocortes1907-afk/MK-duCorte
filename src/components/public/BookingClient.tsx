@@ -964,12 +964,13 @@ export function BookingClient({
                               setSelectedBarberId("ANY");
                             }
                           }}
-                          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-bold transition ${
                             selectedBarberId === "ANY"
-                              ? "border-[#f2b632] bg-[#f2b632] text-black shadow-[0_0_16px_rgba(242,182,50,0.25)]"
-                              : "border-white/15 bg-black/40 text-zinc-200 hover:border-[#f2b632]/60 hover:text-white"
+                              ? "border-white bg-[#f2b632] text-black ring-2 ring-[#f2b632]/60 shadow-[0_0_20px_rgba(242,182,50,0.45)]"
+                              : "border-[#f2b632]/70 bg-[#f2b632]/20 text-[#ffe399] hover:bg-[#f2b632]/35 hover:text-white"
                           }`}
                         >
+                          {selectedBarberId === "ANY" && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
                           Sem preferência
                         </button>
                         {barbers.map((barber) => {
@@ -986,21 +987,16 @@ export function BookingClient({
                                   setSelectedBarberId(barber.id);
                                 }
                               }}
-                              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-bold transition ${
                                 isActive
-                                  ? "border-[#f2b632] bg-[#f2b632] text-black shadow-[0_0_16px_rgba(242,182,50,0.25)]"
-                                  : "border-white/15 bg-black/40 text-zinc-200 hover:border-[#f2b632]/60 hover:text-white"
+                                  ? "border-white bg-[#f2b632] text-black ring-2 ring-[#f2b632]/70 shadow-[0_0_22px_rgba(242,182,50,0.55)]"
+                                  : "border-[#f2b632] bg-[#f2b632]/85 text-black hover:bg-[#f2b632]"
                               }`}
                             >
+                              {isActive && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
                               <span>{barber.name}</span>
                               {barber.role === "ADMIN" && (
-                                <span
-                                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                                    isActive
-                                      ? "bg-black/15 text-black"
-                                      : "bg-[#f2b632]/15 text-[#f2b632]"
-                                  }`}
-                                >
+                                <span className="rounded-full bg-black/15 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-black">
                                   Dono
                                 </span>
                               )}
