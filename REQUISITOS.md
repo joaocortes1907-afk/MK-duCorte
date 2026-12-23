@@ -92,7 +92,7 @@ Substituir o aplicativo de terceiros (AppBarber) por uma plataforma **100% próp
 - **RF25 — Fechamento de emergência (exclusivo `ADMIN`):** Toggle em `ShopSettings` para pausar instantaneamente novos agendamentos públicos mantendo os já marcados acessíveis.
 
 ### Módulo F — Fechamento de Comanda (Desconto + Resgate de Fidelidade)
-- **RF26 — Ajuste de serviços e método de pagamento:** Conferir/alterar serviços no checkout e selecionar obrigatoriamente o método (`PIX`, `CREDIT_CARD`, `DEBIT_CARD`, `CASH`).
+- **RF26 — Ajuste de serviços, pagamento e troco em dinheiro:** Conferir/alterar serviços no checkout e selecionar obrigatoriamente o método (`PIX`, `CREDIT_CARD`, `DEBIT_CARD`, `CASH`). Quando `CASH` (*Dinheiro*) for selecionado, exibir calculadora de troco (valor entregue pelo cliente + atalhos de notas R$ 50 / R$ 100 / R$ 200) calculando em tempo real o troco a devolver sobre o total líquido.
 - **RF27 — Desconto ou Valor Combinado:** Permitir informar **Desconto (R\$)** ou **Valor combinado (R\$)** (campos sincronizados) + observação opcional, exibindo o desconto e a observação no card do atendimento concluído.
 - **RF28 — Resgate de Prêmio de Fidelidade no Checkout:** Quando o cliente possuir conta cadastrada, exibir seu saldo de pontos e os prêmios ativos (desabilitando os sem saldo suficiente). Ao selecionar um prêmio, aplicar automaticamente o desconto correspondente, debitar os pontos e registrar a transação negativa em `LoyaltyTransaction`.
 

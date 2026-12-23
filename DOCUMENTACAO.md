@@ -60,6 +60,7 @@ Para manter total organização e sigilo financeiro, o painel possui **dois nív
   - **Fechar por Imprevisto (Emergência):** pausa instantaneamente novos agendamentos no site em caso de imprevisto na loja.
 - **Fechamento de Comanda Flexível:**
   - Permite adicionar ou remover serviços extras, escolher a forma de pagamento (*Pix, Crédito, Débito ou Dinheiro*), aplicar **Desconto** ou digitar direto o **Valor Combinado** para clientes de afinidade (com observação opcional) e **Resgatar Prêmios de Fidelidade** com débito automático dos pontos.
+  - **Calculadora de Troco (Dinheiro):** ao selecionar *Dinheiro*, permite digitar o valor entregue pelo cliente (ou tocar nos atalhos de **R$ 50**, **R$ 100** e **R$ 200**) e exibe na hora o **troco a devolver** já considerando descontos e resgates.
 - **Mini-CRM de Clientes (`/admin/clientes`):**
   - Mostra quantas vezes cada cliente já veio, quanto já gastou, última visita, saldo de pontos e histórico de faltas.
   - **Ficha Técnica do Corte:** anotações do barbeiro (ex.: *"Mid fade navalhado, topo na tesoura"*) que aparecem automaticamente no card da agenda quando o cliente volta.
