@@ -22,6 +22,7 @@ export const brPhoneSchema = z
 
 export const createPublicAppointmentSchema = z.object({
   serviceIds: z.array(z.string().min(1)).min(1, "Selecione pelo menos um serviço."),
+  barberId: z.string().min(1).optional().nullable(),
   date: z.string().regex(dateRegex, "Data inválida (use YYYY-MM-DD)."),
   time: z.string().regex(timeRegex, "Horário inválido (use HH:mm)."),
   clientName: z.string().trim().min(2, "Informe seu nome completo.").max(80),
@@ -57,6 +58,7 @@ export const loginSchema = z.object({
 
 export const walkInAppointmentSchema = z.object({
   serviceIds: z.array(z.string().min(1)).min(1, "Selecione pelo menos um serviço."),
+  barberId: z.string().min(1).optional().nullable(),
   date: z.string().regex(dateRegex, "Data inválida."),
   time: z.string().regex(timeRegex, "Horário inválido."),
   clientName: z.string().trim().min(2, "Informe o nome do cliente.").max(80),
@@ -83,6 +85,7 @@ export const barberCancelSchema = z.object({
 });
 
 export const createTimeBlockSchema = z.object({
+  barberId: z.string().min(1).optional().nullable(),
   date: z.string().regex(dateRegex, "Data inválida."),
   startTime: z.string().regex(timeRegex, "Horário inicial inválido."),
   endTime: z.string().regex(timeRegex, "Horário final inválido."),
@@ -144,4 +147,23 @@ export const loyaltyRewardUpdateSchema = z.object({
   pointsCost: z.number().int().min(10, "Mínimo de 10 pontos.").max(100000).optional(),
   discountCents: z.number().int().min(100, "Valor mínimo R$ 1,00.").optional(),
   isActive: z.boolean().optional(),
+});
+
+export const barberCreateSchema = z.object({
+  name: z.string().trim().min(2, "Informe o nome do barbeiro.").max(80),
+  email: z.string().trim().toLowerCase().email("E-mail inválido."),
+  password: z.string().min(6, "A senha deve ter pelo menos 6 caracteres.").max(100),
+  role: z.enum(["ADMIN", "BARBER"]).optional().default("BARBER"),
+  commissionPct: z.number().int().min(0).max(100).optional().default(50),
+  isActive: z.boolean().optional().default(true),
+});
+
+export const barberUpdateSchema = z.object({
+  name: z.string().trim().min(2, "Informe o nome do barbeiro.").max(80).optional(),
+  email: z.string().trim().toLowerCase().email("E-mail inválido.").optional(),
+  password: z.string().min(6, "A senha deve ter pelo menos 6 caracteres.").max(100).optional(),
+  role: z.enum(["ADMIN", "BARBER"]).optional(),
+  commissionPct: z.number().int().min(0).max(100).optional(),
+  isActive: z.boolean().optional(),
+  sortOrder: z.number().int().min(0).max(99).optional(),
 });

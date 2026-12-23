@@ -20,24 +20,40 @@ export async function GET(request: NextRequest) {
     const rawDate = searchParams.get("date");
     const dateStr = rawDate && dateRegex.test(rawDate) ? rawDate : toShopDateString(new Date());
 
+    const isOwner = session.role === "ADMIN";
+    const rawBarberId = searchParams.get("barberId")?.trim() || null;
+    const filterBarberId = !isOwner
+      ? session.barberId
+      : rawBarberId && rawBarberId !== "ALL"
+        ? rawBarberId
+        : null;
+
     const bounds =
       view === "week"
         ? getShopWeekBounds(dateStr)
         : { ...getShopDayBounds(dateStr), startDateStr: dateStr, endDateStr: dateStr };
 
-    const [appointments, timeBlocks, settings, services, rewards] = await Promise.all([
+    const [appointments, timeBlocks, settings, services, rewards, barbers] = await Promise.all([
       prisma.appointment.findMany({
         where: {
+          ...(filterBarberId ? { barberId: filterBarberId } : {}),
           startAt: { lt: bounds.end },
           endAt: { gt: bounds.start },
         },
-        include: { services: true },
+        include: {
+          services: true,
+          barber: { select: { id: true, name: true } },
+        },
         orderBy: { startAt: "asc" },
       }),
       prisma.timeBlock.findMany({
         where: {
+          ...(filterBarberId ? { barberId: filterBarberId } : {}),
           startAt: { lt: bounds.end },
           endAt: { gt: bounds.start },
+        },
+        include: {
+          barber: { select: { id: true, name: true } },
         },
         orderBy: { startAt: "asc" },
       }),
@@ -49,6 +65,11 @@ export async function GET(request: NextRequest) {
       prisma.loyaltyReward.findMany({
         where: { isActive: true },
         orderBy: [{ sortOrder: "asc" }, { pointsCost: "asc" }],
+      }),
+      prisma.barber.findMany({
+        where: { isActive: true },
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: { id: true, name: true, role: true, isActive: true },
       }),
     ]);
 
@@ -115,11 +136,17 @@ export async function GET(request: NextRequest) {
 
       return {
         ...appt,
+        barberName: appt.barber?.name ?? null,
         clientLoyaltyPoints: points,
         clientNoShowCount: noShowCountByPhone.get(appt.clientPhone) ?? 0,
         clientNote: noteByPhone.get(appt.clientPhone) ?? null,
       };
     });
+
+    const enrichedTimeBlocks = timeBlocks.map((tb) => ({
+      ...tb,
+      barberName: tb.barber?.name ?? null,
+    }));
 
     return NextResponse.json({
       view,
@@ -129,9 +156,15 @@ export async function GET(request: NextRequest) {
       isEmergencyClosed: settings?.isEmergencyClosed ?? false,
       emergencyReason: settings?.emergencyReason ?? null,
       appointments: enrichedAppointments,
-      timeBlocks,
+      timeBlocks: enrichedTimeBlocks,
       services,
       rewards,
+      barbers,
+      currentBarber: {
+        id: session.barberId,
+        name: session.name,
+        role: session.role,
+      },
     });
   } catch (error) {
     console.error("GET /api/admin/agenda error:", error);

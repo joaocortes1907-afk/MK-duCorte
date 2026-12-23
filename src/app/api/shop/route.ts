@@ -3,12 +3,17 @@ import { prisma } from "@/lib/prisma";
 
 export async function GET() {
   try {
-    const [settings, businessHours, services] = await Promise.all([
+    const [settings, businessHours, services, barbers] = await Promise.all([
       prisma.shopSettings.findUnique({ where: { id: "default" } }),
       prisma.businessHours.findMany({ orderBy: { dayOfWeek: "asc" } }),
       prisma.service.findMany({
         where: { isActive: true },
         orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      }),
+      prisma.barber.findMany({
+        where: { isActive: true },
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: { id: true, name: true, role: true },
       }),
     ]);
 
@@ -27,6 +32,7 @@ export async function GET() {
       },
       businessHours,
       services,
+      barbers,
     });
   } catch (error) {
     console.error("GET /api/shop error:", error);

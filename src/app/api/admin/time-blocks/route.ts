@@ -11,11 +11,18 @@ export async function GET() {
   }
 
   const timeBlocks = await prisma.timeBlock.findMany({
+    where: session.role === "ADMIN" ? undefined : { barberId: session.barberId },
+    include: { barber: { select: { id: true, name: true } } },
     orderBy: { startAt: "desc" },
     take: 50,
   });
 
-  return NextResponse.json({ timeBlocks });
+  return NextResponse.json({
+    timeBlocks: timeBlocks.map((tb) => ({
+      ...tb,
+      barberName: tb.barber?.name ?? null,
+    })),
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -45,16 +52,35 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    let targetBarberId = session.barberId;
+    if (session.role === "ADMIN" && parsed.data.barberId && parsed.data.barberId.trim()) {
+      const targetBarber = await prisma.barber.findFirst({
+        where: { id: parsed.data.barberId.trim(), isActive: true },
+        select: { id: true },
+      });
+      if (!targetBarber) {
+        return NextResponse.json(
+          { error: "Barbeiro selecionado não encontrado ou inativo." },
+          { status: 404 }
+        );
+      }
+      targetBarberId = targetBarber.id;
+    }
+
     const created = await prisma.timeBlock.create({
       data: {
-        barberId: session.barberId,
+        barberId: targetBarberId,
         startAt,
         endAt,
         reason: parsed.data.reason,
       },
+      include: { barber: { select: { id: true, name: true } } },
     });
 
-    return NextResponse.json({ timeBlock: created }, { status: 201 });
+    return NextResponse.json(
+      { timeBlock: { ...created, barberName: created.barber?.name ?? null } },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("POST /api/admin/time-blocks error:", error);
     return NextResponse.json({ error: "Erro ao criar bloqueio de horário." }, { status: 500 });

@@ -62,6 +62,14 @@ export async function GET(request: NextRequest) {
     const rawDate = searchParams.get("date");
     const dateStr = rawDate && dateRegex.test(rawDate) ? rawDate : toShopDateString(new Date());
 
+    const isOwner = session.role === "ADMIN";
+    const rawBarberId = searchParams.get("barberId")?.trim() || null;
+    const filterBarberId = !isOwner
+      ? session.barberId
+      : rawBarberId && rawBarberId !== "ALL"
+        ? rawBarberId
+        : null;
+
     let start: Date;
     let end: Date;
     let rangeLabel = "";
@@ -126,22 +134,41 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const [completedAppointments, expenses] = await Promise.all([
+    const [allPeriodAppointments, expenses, allBarbers] = await Promise.all([
       prisma.appointment.findMany({
         where: {
           status: "COMPLETED",
           paidAt: { gte: start, lt: end },
+          ...(!isOwner ? { barberId: session.barberId } : {}),
         },
-        include: { services: true },
+        include: {
+          services: true,
+          barber: { select: { id: true, name: true, role: true, commissionPct: true } },
+        },
         orderBy: { paidAt: "desc" },
       }),
-      prisma.expense.findMany({
-        where: {
-          date: { gte: start, lt: end },
-        },
-        orderBy: { date: "desc" },
-      }),
+      isOwner && !filterBarberId
+        ? prisma.expense.findMany({
+            where: {
+              date: { gte: start, lt: end },
+            },
+            orderBy: { date: "desc" },
+          })
+        : Promise.resolve([]),
+      isOwner
+        ? prisma.barber.findMany({
+            orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+            select: { id: true, name: true, role: true, commissionPct: true, isActive: true },
+          })
+        : prisma.barber.findMany({
+            where: { id: session.barberId },
+            select: { id: true, name: true, role: true, commissionPct: true, isActive: true },
+          }),
     ]);
+
+    const completedAppointments = filterBarberId
+      ? allPeriodAppointments.filter((a) => a.barberId === filterBarberId)
+      : allPeriodAppointments;
 
     const kpis = calculateFinanceKpis(completedAppointments, expenses);
 
@@ -184,14 +211,103 @@ export async function GET(request: NextRequest) {
       profitReais: (b.revenueCents - b.expensesCents) / 100,
     }));
 
+    const recentCompleted = completedAppointments.slice(0, 20).map((appt) => ({
+      ...appt,
+      barberName: appt.barber?.name ?? null,
+    }));
+
+    if (!isOwner) {
+      const myBarber = allBarbers[0];
+      const commissionPct = myBarber?.commissionPct ?? 50;
+      const commissionCents = Math.round((kpis.grossRevenueCents * commissionPct) / 100);
+
+      return NextResponse.json({
+        period,
+        date: dateStr,
+        rangeLabel,
+        currentRole: "BARBER",
+        kpis: {
+          ...kpis,
+          expensesCents: 0,
+          netProfitCents: kpis.grossRevenueCents,
+        },
+        myCommission: {
+          commissionPct,
+          commissionCents,
+        },
+        barberBreakdown: [],
+        barbers: [],
+        series,
+        expenses: [],
+        recentCompleted,
+      });
+    }
+
+    const breakdownMap = new Map<
+      string,
+      {
+        barberId: string;
+        barberName: string;
+        role: string;
+        commissionPct: number;
+        completedCount: number;
+        revenueCents: number;
+        commissionCents: number;
+      }
+    >();
+
+    for (const b of allBarbers) {
+      if (b.isActive) {
+        breakdownMap.set(b.id, {
+          barberId: b.id,
+          barberName: b.name,
+          role: b.role,
+          commissionPct: b.commissionPct,
+          completedCount: 0,
+          revenueCents: 0,
+          commissionCents: 0,
+        });
+      }
+    }
+
+    for (const appt of allPeriodAppointments) {
+      const existingEntry = breakdownMap.get(appt.barberId);
+      if (existingEntry) {
+        existingEntry.completedCount += 1;
+        existingEntry.revenueCents += appt.totalCents;
+      } else {
+        breakdownMap.set(appt.barberId, {
+          barberId: appt.barberId,
+          barberName: appt.barber?.name ?? "Barbeiro",
+          role: appt.barber?.role ?? "BARBER",
+          commissionPct: appt.barber?.commissionPct ?? 50,
+          completedCount: 1,
+          revenueCents: appt.totalCents,
+          commissionCents: 0,
+        });
+      }
+    }
+
+    const barberBreakdown = Array.from(breakdownMap.values()).map((entry) => ({
+      ...entry,
+      commissionCents: Math.round((entry.revenueCents * entry.commissionPct) / 100),
+    }));
+
+    const activeBarbersList = allBarbers
+      .filter((b) => b.isActive)
+      .map((b) => ({ id: b.id, name: b.name, role: b.role, commissionPct: b.commissionPct }));
+
     return NextResponse.json({
       period,
       date: dateStr,
       rangeLabel,
+      currentRole: "ADMIN",
       kpis,
+      barberBreakdown,
+      barbers: activeBarbersList,
       series,
       expenses,
-      recentCompleted: completedAppointments.slice(0, 20),
+      recentCompleted,
     });
   } catch (error) {
     console.error("GET /api/admin/finance error:", error);

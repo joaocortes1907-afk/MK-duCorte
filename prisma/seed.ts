@@ -42,15 +42,43 @@ async function main() {
   const passwordHash = await bcrypt.hash("Mk@123456", 10);
   const adminBarber = await prisma.barber.upsert({
     where: { email: "admin@mkducorte.com.br" },
-    update: {},
+    update: {
+      name: "Mikael",
+      commissionPct: 100,
+      sortOrder: 1,
+    },
     create: {
-      name: "MK duCorte",
+      name: "Mikael",
       email: "admin@mkducorte.com.br",
       passwordHash,
       role: "ADMIN",
+      commissionPct: 100,
+      sortOrder: 1,
       isActive: true,
     },
   });
+
+  // 2b. 3 Barbeiros adicionais da equipe (editáveis na aba Equipe)
+  const teamBarbers = [
+    { name: "Barbeiro 2", email: "barbeiro2@mkducorte.com.br", sortOrder: 2 },
+    { name: "Barbeiro 3", email: "barbeiro3@mkducorte.com.br", sortOrder: 3 },
+    { name: "Barbeiro 4", email: "barbeiro4@mkducorte.com.br", sortOrder: 4 },
+  ];
+  for (const member of teamBarbers) {
+    await prisma.barber.upsert({
+      where: { email: member.email },
+      update: {},
+      create: {
+        name: member.name,
+        email: member.email,
+        passwordHash,
+        role: "BARBER",
+        commissionPct: 50,
+        sortOrder: member.sortOrder,
+        isActive: true,
+      },
+    });
+  }
 
   // 3. BusinessHours (0=Domingo fechado, 1..6=Segunda a Sábado 09:00-20:00)
   for (let dayOfWeek = 0; dayOfWeek <= 6; dayOfWeek++) {

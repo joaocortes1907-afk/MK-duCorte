@@ -35,6 +35,13 @@ export async function POST(
       return NextResponse.json({ error: "Agendamento não encontrado." }, { status: 404 });
     }
 
+    if (session.role !== "ADMIN" && existing.barberId !== session.barberId) {
+      return NextResponse.json(
+        { error: "Sem permissão para alterar atendimentos de outro barbeiro." },
+        { status: 403 }
+      );
+    }
+
     if (existing.status === "COMPLETED") {
       return NextResponse.json(
         { error: "Não é possível cancelar um atendimento já concluído." },
@@ -58,7 +65,7 @@ export async function POST(
       if (keepTimeBlocked) {
         await tx.timeBlock.create({
           data: {
-            barberId: session.barberId,
+            barberId: existing.barberId,
             startAt: existing.startAt,
             endAt: existing.endAt,
             reason: `Bloqueado após cancelamento: ${reason}`,

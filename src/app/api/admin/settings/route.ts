@@ -22,6 +22,9 @@ export async function PUT(request: NextRequest) {
   if (!session) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
+  if (session.role !== "ADMIN") {
+    return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
+  }
 
   try {
     const body = await request.json();
@@ -89,3 +92,5 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "Erro ao salvar configurações." }, { status: 500 });
   }
 }
+
+export const PATCH = PUT;

@@ -23,6 +23,7 @@ import {
   UserX,
   Gift,
   Award,
+  User,
 } from "lucide-react";
 import {
   CANCEL_REASONS,
@@ -59,9 +60,24 @@ interface LoyaltyReward {
   sortOrder: number;
 }
 
+interface BarberOption {
+  id: string;
+  name: string;
+  role: "ADMIN" | "BARBER";
+  isActive: boolean;
+}
+
+interface CurrentBarber {
+  id: string;
+  name: string;
+  role: "ADMIN" | "BARBER";
+}
+
 interface AgendaAppointment {
   id: string;
   bookingCode: string;
+  barberId?: string | null;
+  barberName?: string | null;
   clientName: string;
   clientPhone: string;
   startAt: string;
@@ -90,6 +106,8 @@ interface AgendaAppointment {
 
 interface AgendaTimeBlock {
   id: string;
+  barberId?: string | null;
+  barberName?: string | null;
   startAt: string;
   endAt: string;
   reason: string;
@@ -142,11 +160,15 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
   const [timeBlocks, setTimeBlocks] = useState<AgendaTimeBlock[]>([]);
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [rewards, setRewards] = useState<LoyaltyReward[]>([]);
+  const [barbers, setBarbers] = useState<BarberOption[]>([]);
+  const [currentBarber, setCurrentBarber] = useState<CurrentBarber | null>(null);
+  const [barberFilter, setBarberFilter] = useState<string>("ALL");
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
   // Modals
   const [showWalkIn, setShowWalkIn] = useState(false);
+  const [walkInBarberId, setWalkInBarberId] = useState("");
   const [walkInName, setWalkInName] = useState("");
   const [walkInPhone, setWalkInPhone] = useState("");
   const [walkInDate, setWalkInDate] = useState(initialDate);
@@ -157,6 +179,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
   const [walkInSaving, setWalkInSaving] = useState(false);
 
   const [showBlockModal, setShowBlockModal] = useState(false);
+  const [blockBarberId, setBlockBarberId] = useState("");
   const [blockDate, setBlockDate] = useState(initialDate);
   const [blockStart, setBlockStart] = useState("12:00");
   const [blockEnd, setBlockEnd] = useState("13:00");
@@ -197,24 +220,36 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
   const [emergencyInputReason, setEmergencyInputReason] = useState("");
   const [emergencySaving, setEmergencySaving] = useState(false);
 
+  const isOwner = currentBarber?.role === "ADMIN";
+
   const loadAgenda = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/agenda?view=${view}&date=${date}`);
+      const params = new URLSearchParams({ view, date });
+      if (barberFilter !== "ALL") {
+        params.set("barberId", barberFilter);
+      }
+      const res = await fetch(`/api/admin/agenda?${params.toString()}`);
       const data = await res.json();
       if (res.ok) {
         setAppointments(data.appointments ?? []);
         setTimeBlocks(data.timeBlocks ?? []);
         setServices(data.services ?? []);
         setRewards(data.rewards ?? []);
-        setIsEmergencyClosed(Boolean(data.isEmergencyClosed));
-        setEmergencyReason(data.emergencyReason ?? null);
+        setBarbers(data.barbers ?? []);
+        setCurrentBarber(data.currentBarber ?? null);
+        setIsEmergencyClosed(
+          Boolean(data.settings?.isEmergencyClosed ?? data.isEmergencyClosed)
+        );
+        setEmergencyReason(
+          data.settings?.emergencyReason ?? data.emergencyReason ?? null
+        );
         setRangeInfo({ startDate: data.startDate, endDate: data.endDate });
       }
     } finally {
       setLoading(false);
     }
-  }, [view, date]);
+  }, [view, date, barberFilter]);
 
   useEffect(() => {
     loadAgenda();
@@ -346,6 +381,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
           clientName: walkInName,
           clientPhone: walkInPhone,
           allowOverlap,
+          ...(isOwner && walkInBarberId ? { barberId: walkInBarberId } : {}),
         }),
       });
       const data = await res.json();
@@ -380,6 +416,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
           startTime: blockStart,
           endTime: blockEnd,
           reason: blockReason,
+          ...(isOwner && blockBarberId ? { barberId: blockBarberId } : {}),
         }),
       });
       const data = await res.json();
@@ -606,6 +643,11 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
             type="button"
             onClick={() => {
               setWalkInDate(date);
+              setWalkInBarberId(
+                barberFilter !== "ALL"
+                  ? barberFilter
+                  : currentBarber?.id ?? barbers[0]?.id ?? ""
+              );
               setWalkInOverlapWarning(false);
               setWalkInError(null);
               setShowWalkIn(true);
@@ -619,6 +661,11 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
             type="button"
             onClick={() => {
               setBlockDate(date);
+              setBlockBarberId(
+                barberFilter !== "ALL"
+                  ? barberFilter
+                  : currentBarber?.id ?? barbers[0]?.id ?? ""
+              );
               setBlockError(null);
               setShowBlockModal(true);
             }}
@@ -627,24 +674,26 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
             <Ban className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
             Bloquear Horário
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (isEmergencyClosed) {
-                handleToggleEmergency(false);
-              } else {
-                setShowEmergencyModal(true);
-              }
-            }}
-            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 text-xs font-semibold uppercase tracking-wider transition ${
-              isEmergencyClosed
-                ? "border-[#22C55E]/40 bg-[#22C55E]/15 text-[#22C55E] hover:bg-[#22C55E]/25"
-                : "border-[#EF4444]/40 bg-[#EF4444]/15 text-[#EF4444] hover:bg-[#EF4444]/25"
-            }`}
-          >
-            <ShieldAlert className="h-4 w-4" aria-hidden="true" />
-            {isEmergencyClosed ? "Reabrir Barbearia" : "Fechar por Imprevisto"}
-          </button>
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => {
+                if (isEmergencyClosed) {
+                  handleToggleEmergency(false);
+                } else {
+                  setShowEmergencyModal(true);
+                }
+              }}
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 text-xs font-semibold uppercase tracking-wider transition ${
+                isEmergencyClosed
+                  ? "border-[#22C55E]/40 bg-[#22C55E]/15 text-[#22C55E] hover:bg-[#22C55E]/25"
+                  : "border-[#EF4444]/40 bg-[#EF4444]/15 text-[#EF4444] hover:bg-[#EF4444]/25"
+              }`}
+            >
+              <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+              {isEmergencyClosed ? "Reabrir Barbearia" : "Fechar por Imprevisto"}
+            </button>
+          )}
         </div>
       </div>
 
@@ -658,14 +707,16 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
               {emergencyReason && <p className="text-xs text-red-200/80">Motivo: {emergencyReason}</p>}
             </div>
           </div>
-          <button
-            type="button"
-            disabled={emergencySaving}
-            onClick={() => handleToggleEmergency(false)}
-            className="min-h-[40px] rounded-xl bg-[#22C55E] px-4 text-xs font-bold text-[#09090B]"
-          >
-            Reabrir Agora
-          </button>
+          {isOwner && (
+            <button
+              type="button"
+              disabled={emergencySaving}
+              onClick={() => handleToggleEmergency(false)}
+              className="min-h-[40px] rounded-xl bg-[#22C55E] px-4 text-xs font-bold text-[#09090B]"
+            >
+              Reabrir Agora
+            </button>
+          )}
         </div>
       )}
 
@@ -720,6 +771,21 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
               ? date.split("-").reverse().join("/")
               : `${rangeInfo.startDate.split("-").reverse().join("/")} – ${rangeInfo.endDate.split("-").reverse().join("/")}`}
           </span>
+          {isOwner && barbers.length > 0 && (
+            <select
+              aria-label="Filtrar por barbeiro"
+              value={barberFilter}
+              onChange={(e) => setBarberFilter(e.target.value)}
+              className="min-h-[40px] rounded-xl border border-[#f2b632]/40 bg-black/80 px-3 text-xs font-semibold text-zinc-100 focus:border-[#f2b632] focus:outline-none"
+            >
+              <option value="ALL">Todos os barbeiros</option>
+              {barbers.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}{!b.isActive ? " (Pausado)" : ""}
+                </option>
+              ))}
+            </select>
+          )}
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -749,7 +815,15 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                 className="flex items-center justify-between gap-3 rounded-xl border border-[#F59E0B]/30 bg-[#F59E0B]/10 px-4 py-3 text-sm"
               >
                 <div>
-                  <p className="font-semibold text-amber-200">{b.reason}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-semibold text-amber-200">{b.reason}</p>
+                    {isOwner && barberFilter === "ALL" && b.barberName && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/30 bg-black/40 px-2 py-0.5 text-[10px] font-semibold text-amber-100">
+                        <User className="h-2.5 w-2.5" aria-hidden="true" />
+                        {b.barberName}
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-amber-200/70">
                     {formatShopDateBR(b.startAt)} · {formatShopTimeBR(b.startAt)} às{" "}
                     {formatShopTimeBR(b.endAt)}
@@ -805,6 +879,12 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-bold text-white text-base">{appt.clientName}</h3>
                       <StatusPill status={appt.status} />
+                      {isOwner && barberFilter === "ALL" && appt.barberName && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-zinc-200">
+                          <User className="h-2.5 w-2.5 text-[#f2b632]" aria-hidden="true" />
+                          {appt.barberName}
+                        </span>
+                      )}
                       <span className="font-mono text-[11px] text-[#f2b632]/85">{appt.bookingCode}</span>
                       {appt.clientNoShowCount && appt.clientNoShowCount > 0 ? (
                         <span className="inline-flex items-center gap-1 rounded-full border border-orange-500/40 bg-orange-500/15 px-2 py-0.5 text-[10px] font-semibold text-orange-300 tabular-nums">
@@ -987,6 +1067,24 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
             )}
 
             <form onSubmit={(e) => handleWalkInSubmit(e, false)} className="space-y-3.5">
+              {isOwner && barbers.length > 0 && (
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Barbeiro
+                  </label>
+                  <select
+                    value={walkInBarberId}
+                    onChange={(e) => setWalkInBarberId(e.target.value)}
+                    className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white focus:border-[#f2b632] focus:outline-none"
+                  >
+                    {barbers.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}{!b.isActive ? " (Pausado)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
@@ -1108,6 +1206,24 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
               </div>
             )}
             <form onSubmit={handleBlockSubmit} className="space-y-3.5">
+              {isOwner && barbers.length > 0 && (
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Barbeiro
+                  </label>
+                  <select
+                    value={blockBarberId}
+                    onChange={(e) => setBlockBarberId(e.target.value)}
+                    className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white focus:border-[#f2b632] focus:outline-none"
+                  >
+                    {barbers.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}{!b.isActive ? " (Pausado)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div>
                 <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                   Data
@@ -1618,7 +1734,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
       )}
 
       {/* MODAL: Fechar Barbearia por Imprevisto */}
-      {showEmergencyModal && (
+      {isOwner && showEmergencyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-[#EF4444]/40 bg-[#111113] p-5 space-y-4">
             <div className="flex items-center justify-between">

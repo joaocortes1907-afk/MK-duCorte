@@ -9,6 +9,9 @@ export async function GET() {
   if (!session) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
+  if (session.role !== "ADMIN") {
+    return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
+  }
 
   const expenses = await prisma.expense.findMany({
     orderBy: { date: "desc" },
@@ -22,6 +25,9 @@ export async function POST(request: NextRequest) {
   const session = await getAdminSession();
   if (!session) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
+  }
+  if (session.role !== "ADMIN") {
+    return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
   }
 
   try {

@@ -68,6 +68,12 @@ export interface PublicService {
   sortOrder: number;
 }
 
+export interface PublicBarber {
+  id: string;
+  name: string;
+  role: string;
+}
+
 interface SlotItem {
   time: string;
   startAt: string;
@@ -82,6 +88,8 @@ interface ConfirmedBooking {
   endAt: string;
   totalCents: number;
   totalDurationMin: number;
+  barberName?: string | null;
+  barber?: { id: string; name: string } | null;
   services: Array<{ id: string; serviceName: string; priceCents: number; durationMin: number }>;
 }
 
@@ -89,6 +97,7 @@ interface BookingClientProps {
   shop: PublicShopData;
   businessHours: PublicBusinessHour[];
   services: PublicService[];
+  barbers?: PublicBarber[];
   todayDateStr: string;
   initialClient?: { name: string; phone: string } | null;
 }
@@ -207,6 +216,7 @@ export function BookingClient({
   shop,
   businessHours,
   services,
+  barbers = [],
   todayDateStr,
   initialClient = null,
 }: BookingClientProps) {
@@ -215,6 +225,7 @@ export function BookingClient({
   const [sortBy, setSortBy] = useState<"default" | "name" | "price_asc" | "price_desc">("default");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
+  const [selectedBarberId, setSelectedBarberId] = useState<string>("ANY");
   const [selectedDate, setSelectedDate] = useState<string>(todayDateStr);
   const [slots, setSlots] = useState<SlotItem[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
@@ -335,7 +346,7 @@ export function BookingClient({
     );
   };
 
-  const fetchSlots = useCallback(async (dateStr: string, durationMin: number) => {
+  const fetchSlots = useCallback(async (dateStr: string, durationMin: number, barberId: string) => {
     if (durationMin <= 0 || durationMin > 480) return;
     slotsAbortRef.current?.abort();
     const controller = new AbortController();
@@ -346,7 +357,7 @@ export function BookingClient({
     setSelectedTime(null);
     try {
       const res = await fetch(
-        `/api/availability?date=${encodeURIComponent(dateStr)}&durationMin=${durationMin}`,
+        `/api/availability?date=${encodeURIComponent(dateStr)}&durationMin=${durationMin}&barberId=${encodeURIComponent(barberId)}`,
         { signal: controller.signal }
       );
       const data = await res.json();
@@ -371,12 +382,12 @@ export function BookingClient({
 
   useEffect(() => {
     if (step === 2 && totalDurationMin > 0 && totalDurationMin <= 480 && !shop.isEmergencyClosed) {
-      fetchSlots(selectedDate, totalDurationMin);
+      fetchSlots(selectedDate, totalDurationMin, selectedBarberId);
     }
     return () => {
       slotsAbortRef.current?.abort();
     };
-  }, [step, selectedDate, totalDurationMin, shop.isEmergencyClosed, fetchSlots]);
+  }, [step, selectedDate, totalDurationMin, selectedBarberId, shop.isEmergencyClosed, fetchSlots]);
 
   const handleGoToStep2 = () => {
     if (selectedIds.length === 0 || exceedsMaxDuration) return;
@@ -408,6 +419,7 @@ export function BookingClient({
           serviceIds: selectedIds,
           date: selectedDate,
           time: selectedTime,
+          barberId: selectedBarberId === "ANY" ? null : selectedBarberId,
           clientName,
           clientPhone,
         }),
@@ -435,12 +447,22 @@ export function BookingClient({
   const resetFlow = () => {
     setConfirmed(null);
     setSelectedIds([]);
+    setSelectedBarberId("ANY");
     setSelectedTime(null);
     setClientName(initialClient?.name ?? "");
     setClientPhone(initialClient?.phone ? formatBrPhone(initialClient.phone) : "");
     setSubmitError(null);
     setStep(1);
   };
+
+  const selectedBarberLabel =
+    selectedBarberId === "ANY"
+      ? barbers.length === 1
+        ? barbers[0].name
+        : "Sem preferência (primeiro livre)"
+      : barbers.find((b) => b.id === selectedBarberId)?.name ??
+        "Sem preferência (primeiro livre)";
+  const confirmedBarberName = confirmed?.barberName ?? confirmed?.barber?.name ?? null;
 
   const shopWhatsAppUrl = buildWhatsAppUrl(
     shop.phone,
@@ -728,6 +750,12 @@ export function BookingClient({
                     {formatShopDateBR(confirmed.startAt)} às {formatShopTimeBR(confirmed.startAt)}
                   </dd>
                 </div>
+                {confirmedBarberName && (
+                  <div>
+                    <dt>Profissional</dt>
+                    <dd>{confirmedBarberName}</dd>
+                  </div>
+                )}
                 {confirmed.services.map((s) => (
                   <div key={s.id}>
                     <dt>
@@ -918,6 +946,71 @@ export function BookingClient({
                     </p>
                   )}
 
+                  {barbers.length > 1 && (
+                    <>
+                      <p className="mk-label">Escolha o barbeiro</p>
+                      <div
+                        className="flex flex-wrap gap-2"
+                        role="group"
+                        aria-label="Escolha o barbeiro"
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={selectedBarberId === "ANY"}
+                          onClick={() => {
+                            if (selectedBarberId !== "ANY") {
+                              setSubmitError(null);
+                              setSelectedTime(null);
+                              setSelectedBarberId("ANY");
+                            }
+                          }}
+                          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                            selectedBarberId === "ANY"
+                              ? "border-[#f2b632] bg-[#f2b632] text-black shadow-[0_0_16px_rgba(242,182,50,0.25)]"
+                              : "border-white/15 bg-black/40 text-zinc-200 hover:border-[#f2b632]/60 hover:text-white"
+                          }`}
+                        >
+                          Sem preferência
+                        </button>
+                        {barbers.map((barber) => {
+                          const isActive = selectedBarberId === barber.id;
+                          return (
+                            <button
+                              key={barber.id}
+                              type="button"
+                              aria-pressed={isActive}
+                              onClick={() => {
+                                if (selectedBarberId !== barber.id) {
+                                  setSubmitError(null);
+                                  setSelectedTime(null);
+                                  setSelectedBarberId(barber.id);
+                                }
+                              }}
+                              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                                isActive
+                                  ? "border-[#f2b632] bg-[#f2b632] text-black shadow-[0_0_16px_rgba(242,182,50,0.25)]"
+                                  : "border-white/15 bg-black/40 text-zinc-200 hover:border-[#f2b632]/60 hover:text-white"
+                              }`}
+                            >
+                              <span>{barber.name}</span>
+                              {barber.role === "ADMIN" && (
+                                <span
+                                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                                    isActive
+                                      ? "bg-black/15 text-black"
+                                      : "bg-[#f2b632]/15 text-[#f2b632]"
+                                  }`}
+                                >
+                                  Dono
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+
                   <p className="mk-label">Próximos 30 dias</p>
                   <div className="mk-days">
                     {dateOptions.map((d) => (
@@ -953,7 +1046,7 @@ export function BookingClient({
                       WhatsApp.
                     </p>
                   ) : (
-                    <div key={selectedDate} className="mk-slots">
+                    <div key={`${selectedDate}-${selectedBarberId}`} className="mk-slots">
                       {slots.map((slot, idx) => (
                         <button
                           key={slot.time}
@@ -999,6 +1092,10 @@ export function BookingClient({
                       <dd>
                         {selectedDate.split("-").reverse().join("/")} às {selectedTime}
                       </dd>
+                    </div>
+                    <div>
+                      <dt>Profissional</dt>
+                      <dd>{selectedBarberLabel}</dd>
                     </div>
                     {selectedServices.map((s) => (
                       <div key={s.id}>

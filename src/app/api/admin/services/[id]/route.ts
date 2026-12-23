@@ -11,6 +11,9 @@ export async function PATCH(
   if (!session) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
+  if (session.role !== "ADMIN") {
+    return NextResponse.json({ error: "Acesso restrito ao administrador." }, { status: 403 });
+  }
 
   try {
     const { id } = await context.params;

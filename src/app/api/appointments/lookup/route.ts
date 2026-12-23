@@ -38,7 +38,10 @@ export async function POST(request: NextRequest) {
           clientPhone: p.phone,
         })),
       },
-      include: { services: true },
+      include: {
+        services: true,
+        barber: { select: { id: true, name: true } },
+      },
       orderBy: { startAt: "desc" },
     });
 
@@ -52,6 +55,8 @@ export async function POST(request: NextRequest) {
       );
       return {
         ...appt,
+        barberId: appt.barberId,
+        barberName: appt.barber?.name ?? null,
         canCancelOnline: cancelCheck.allowed,
         cancelBlockReason: cancelCheck.reason ?? null,
       };

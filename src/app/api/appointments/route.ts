@@ -37,7 +37,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { serviceIds, date, time, clientName, clientPhone } = parsed.data;
+    const { serviceIds, barberId: rawBarberId, date, time, clientName, clientPhone } = parsed.data;
+    const requestedBarberId =
+      rawBarberId && rawBarberId.trim() !== "" && rawBarberId.trim() !== "ANY"
+        ? rawBarberId.trim()
+        : null;
     const now = new Date();
     const todayStr = toShopDateString(now);
     const maxDateStr = addDaysToDateString(todayStr, 30);
@@ -64,14 +68,6 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const barber = await tx.barber.findFirst({
-        where: { isActive: true },
-        orderBy: { createdAt: "asc" },
-      });
-      if (!barber) {
-        throw new BookingError("Nenhum barbeiro disponível no momento.", 500);
-      }
-
       const services = await tx.service.findMany({
         where: { id: { in: uniqueIds }, isActive: true },
       });
@@ -91,47 +87,132 @@ export async function POST(request: NextRequest) {
       const startAt = parseShopDateTime(date, time);
       const endAt = new Date(startAt.getTime() + totalDurationMin * 60 * 1000);
 
-      const [existingAppointments, existingBlocks] = await Promise.all([
-        tx.appointment.findMany({
-          where: {
-            status: { in: [...ACTIVE_OCCUPYING_STATUSES] },
-            startAt: { lt: dayEnd },
-            endAt: { gt: dayStart },
-          },
-          select: { startAt: true, endAt: true, status: true },
-        }),
-        tx.timeBlock.findMany({
-          where: {
-            startAt: { lt: dayEnd },
-            endAt: { gt: dayStart },
-          },
-          select: { startAt: true, endAt: true },
-        }),
-      ]);
+      let selectedBarber: { id: string; name: string } | null = null;
 
-      // Validate that requested time is a genuinely valid 15-min slot (expediente, almoço, antecedência 30 min, conflito)
-      const validSlots = generateAvailableSlots({
-        dateStr: date,
-        durationMin: totalDurationMin,
-        schedule,
-        appointments: existingAppointments,
-        timeBlocks: existingBlocks,
-        now,
-        isEmergencyClosed: false,
-      });
+      if (requestedBarberId) {
+        const barber = await tx.barber.findFirst({
+          where: { id: requestedBarberId, isActive: true },
+          select: { id: true, name: true },
+        });
+        if (!barber) {
+          throw new BookingError("Barbeiro não encontrado ou indisponível.", 404);
+        }
 
-      const isSlotValid = validSlots.some((slot) => slot.time === time);
-      const hasConflict = hasScheduleConflict(
-        { startAt, endAt },
-        existingAppointments,
-        existingBlocks
-      );
+        const [existingAppointments, existingBlocks] = await Promise.all([
+          tx.appointment.findMany({
+            where: {
+              barberId: barber.id,
+              status: { in: [...ACTIVE_OCCUPYING_STATUSES] },
+              startAt: { lt: dayEnd },
+              endAt: { gt: dayStart },
+            },
+            select: { startAt: true, endAt: true, status: true },
+          }),
+          tx.timeBlock.findMany({
+            where: {
+              barberId: barber.id,
+              startAt: { lt: dayEnd },
+              endAt: { gt: dayStart },
+            },
+            select: { startAt: true, endAt: true },
+          }),
+        ]);
 
-      if (!isSlotValid || hasConflict) {
-        throw new BookingError(
-          "Este horário acabou de ser ocupado ou não está mais disponível. Escolha outro horário.",
-          409
+        const validSlots = generateAvailableSlots({
+          dateStr: date,
+          durationMin: totalDurationMin,
+          schedule,
+          appointments: existingAppointments,
+          timeBlocks: existingBlocks,
+          now,
+          isEmergencyClosed: false,
+        });
+
+        const isSlotValid = validSlots.some((slot) => slot.time === time);
+        const hasConflict = hasScheduleConflict(
+          { startAt, endAt },
+          existingAppointments,
+          existingBlocks
         );
+
+        if (!isSlotValid || hasConflict) {
+          throw new BookingError(
+            "Este horário acabou de ser ocupado ou não está mais disponível. Escolha outro horário.",
+            409
+          );
+        }
+
+        selectedBarber = barber;
+      } else {
+        const activeBarbers = await tx.barber.findMany({
+          where: { isActive: true },
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+          select: { id: true, name: true },
+        });
+
+        if (activeBarbers.length === 0) {
+          throw new BookingError("Nenhum barbeiro disponível no momento.", 500);
+        }
+
+        const activeBarberIds = activeBarbers.map((b) => b.id);
+        const [allAppointments, allBlocks] = await Promise.all([
+          tx.appointment.findMany({
+            where: {
+              barberId: { in: activeBarberIds },
+              status: { in: [...ACTIVE_OCCUPYING_STATUSES] },
+              startAt: { lt: dayEnd },
+              endAt: { gt: dayStart },
+            },
+            select: { barberId: true, startAt: true, endAt: true, status: true },
+          }),
+          tx.timeBlock.findMany({
+            where: {
+              barberId: { in: activeBarberIds },
+              startAt: { lt: dayEnd },
+              endAt: { gt: dayStart },
+            },
+            select: { barberId: true, startAt: true, endAt: true },
+          }),
+        ]);
+
+        // First validate basic schedule constraints (expediente, almoço, antecedência 30 min)
+        const baseSlots = generateAvailableSlots({
+          dateStr: date,
+          durationMin: totalDurationMin,
+          schedule,
+          appointments: [],
+          timeBlocks: [],
+          now,
+          isEmergencyClosed: false,
+        });
+
+        if (!baseSlots.some((slot) => slot.time === time)) {
+          throw new BookingError(
+            "Este horário não está disponível dentro do expediente. Escolha outro horário.",
+            409
+          );
+        }
+
+        for (const barber of activeBarbers) {
+          const barberAppointments = allAppointments.filter((a) => a.barberId === barber.id);
+          const barberBlocks = allBlocks.filter((tb) => tb.barberId === barber.id);
+          const hasConflict = hasScheduleConflict(
+            { startAt, endAt },
+            barberAppointments,
+            barberBlocks
+          );
+          if (!hasConflict) {
+            selectedBarber = barber;
+            break;
+          }
+        }
+
+        if (!selectedBarber) {
+          throw new BookingError(
+            "Todos os barbeiros já estão ocupados nesse horário. Escolha outro horário.",
+            409
+          );
+        }
       }
 
       let bookingCode = generateBookingCode();
@@ -146,10 +227,10 @@ export async function POST(request: NextRequest) {
         ? { id: clientSession.clientId }
         : await tx.client.findUnique({ where: { phone: clientPhone }, select: { id: true } });
 
-      return tx.appointment.create({
+      const appt = await tx.appointment.create({
         data: {
           bookingCode,
-          barberId: barber.id,
+          barberId: selectedBarber.id,
           clientId: matchedClient?.id ?? null,
           clientName,
           clientPhone,
@@ -170,8 +251,14 @@ export async function POST(request: NextRequest) {
         },
         include: {
           services: true,
+          barber: { select: { id: true, name: true } },
         },
       });
+
+      return {
+        ...appt,
+        barberName: selectedBarber.name,
+      };
     });
 
     return NextResponse.json({ appointment: created }, { status: 201 });

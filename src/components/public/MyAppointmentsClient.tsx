@@ -14,6 +14,7 @@ import {
   Loader2,
   Ticket,
   AlertCircle,
+  Scissors,
 } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { loadStoredBookings, saveStoredBooking } from "@/lib/client-storage";
@@ -47,6 +48,8 @@ interface ClientAppointmentItem {
   endAt: string;
   totalCents: number;
   totalDurationMin: number;
+  barberId?: string;
+  barberName?: string | null;
   status: AppointmentStatus;
   cancelReason: string | null;
   canCancelOnline: boolean;
@@ -151,8 +154,11 @@ export function MyAppointmentsClient({
 
     const fetchSlots = async () => {
       try {
+        const barberParam = rescheduleTarget.barberId
+          ? `&barberId=${encodeURIComponent(rescheduleTarget.barberId)}`
+          : "";
         const res = await fetch(
-          `/api/availability?date=${encodeURIComponent(rescheduleDate)}&durationMin=${encodeURIComponent(String(rescheduleTarget.totalDurationMin))}`,
+          `/api/availability?date=${encodeURIComponent(rescheduleDate)}&durationMin=${encodeURIComponent(String(rescheduleTarget.totalDurationMin))}${barberParam}`,
           { signal: controller.signal }
         );
         const data = await res.json();
@@ -495,6 +501,17 @@ export function MyAppointmentsClient({
                         <StatusBadge status={appt.status} />
                       </div>
                       <p className="mt-1 font-semibold text-white">{appt.clientName}</p>
+                      {appt.barberName && (
+                        <p className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-400">
+                          <Scissors className="h-3.5 w-3.5 text-[#f2b632]/80" aria-hidden="true" />
+                          <span>
+                            Profissional:{" "}
+                            <strong className="font-medium text-zinc-200">
+                              {appt.barberName}
+                            </strong>
+                          </span>
+                        </p>
+                      )}
                     </div>
                     <div className="text-right tabular-nums">
                       <p className="flex items-center justify-end gap-1.5 text-sm font-bold text-white">
@@ -624,6 +641,14 @@ export function MyAppointmentsClient({
                   {rescheduleTarget.services.map((s) => s.serviceName).join(", ")}
                 </span>
               </div>
+              {rescheduleTarget.barberName && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-zinc-300">
+                  <span className="text-zinc-400">Profissional:</span>
+                  <span className="font-medium text-zinc-200">
+                    {rescheduleTarget.barberName}
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Date selector (next 30 days) */}

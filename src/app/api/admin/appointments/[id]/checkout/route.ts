@@ -43,6 +43,13 @@ export async function POST(
       return NextResponse.json({ error: "Agendamento não encontrado." }, { status: 404 });
     }
 
+    if (session.role !== "ADMIN" && existing.barberId !== session.barberId) {
+      return NextResponse.json(
+        { error: "Sem permissão para alterar atendimentos de outro barbeiro." },
+        { status: 403 }
+      );
+    }
+
     if (
       existing.status === "CANCELLED_CLIENT" ||
       existing.status === "CANCELLED_BARBER"

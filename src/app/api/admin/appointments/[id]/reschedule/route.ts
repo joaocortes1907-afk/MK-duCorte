@@ -36,6 +36,13 @@ export async function POST(
       return NextResponse.json({ error: "Agendamento não encontrado." }, { status: 404 });
     }
 
+    if (session.role !== "ADMIN" && appointment.barberId !== session.barberId) {
+      return NextResponse.json(
+        { error: "Sem permissão para alterar atendimentos de outro barbeiro." },
+        { status: 403 }
+      );
+    }
+
     if (appointment.status !== "CONFIRMED" && appointment.status !== "IN_CHAIR") {
       return NextResponse.json(
         { error: "Apenas agendamentos confirmados ou na cadeira podem ser reagendados." },
@@ -51,6 +58,7 @@ export async function POST(
       prisma.appointment.findMany({
         where: {
           id: { not: appointment.id },
+          barberId: appointment.barberId,
           status: { in: [...ACTIVE_OCCUPYING_STATUSES] },
           startAt: { lt: endAt },
           endAt: { gt: startAt },
@@ -59,6 +67,7 @@ export async function POST(
       }),
       prisma.timeBlock.findMany({
         where: {
+          barberId: appointment.barberId,
           startAt: { lt: endAt },
           endAt: { gt: startAt },
         },

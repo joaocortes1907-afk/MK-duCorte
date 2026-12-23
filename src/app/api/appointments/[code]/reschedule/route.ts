@@ -124,6 +124,7 @@ export async function POST(
         tx.appointment.findMany({
           where: {
             id: { not: appointment.id },
+            barberId: appointment.barberId,
             status: { in: [...ACTIVE_OCCUPYING_STATUSES] },
             startAt: { lt: dayEnd },
             endAt: { gt: dayStart },
@@ -132,6 +133,7 @@ export async function POST(
         }),
         tx.timeBlock.findMany({
           where: {
+            barberId: appointment.barberId,
             startAt: { lt: dayEnd },
             endAt: { gt: dayStart },
           },
@@ -156,14 +158,23 @@ export async function POST(
         );
       }
 
-      return tx.appointment.update({
+      const appt = await tx.appointment.update({
         where: { id: appointment.id },
         data: {
           startAt: new Date(matchedSlot.startAt),
           endAt: new Date(matchedSlot.endAt),
         },
-        include: { services: true },
+        include: {
+          services: true,
+          barber: { select: { id: true, name: true } },
+        },
       });
+
+      return {
+        ...appt,
+        barberId: appt.barberId,
+        barberName: appt.barber?.name ?? null,
+      };
     });
 
     return NextResponse.json({ appointment: updated });

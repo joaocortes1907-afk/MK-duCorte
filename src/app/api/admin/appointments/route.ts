@@ -23,7 +23,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { serviceIds, date, time, clientName, clientPhone, allowOverlap } = parsed.data;
+    const { serviceIds, barberId: requestedBarberId, date, time, clientName, clientPhone, allowOverlap } =
+      parsed.data;
+
+    let targetBarberId = session.barberId;
+    if (session.role === "ADMIN" && requestedBarberId && requestedBarberId.trim()) {
+      const targetBarber = await prisma.barber.findFirst({
+        where: { id: requestedBarberId.trim(), isActive: true },
+        select: { id: true },
+      });
+      if (!targetBarber) {
+        return NextResponse.json(
+          { error: "Barbeiro selecionado não encontrado ou inativo." },
+          { status: 404 }
+        );
+      }
+      targetBarberId = targetBarber.id;
+    }
+
     const uniqueIds = Array.from(new Set(serviceIds));
 
     const services = await prisma.service.findMany({
@@ -46,6 +63,7 @@ export async function POST(request: NextRequest) {
     const [existingAppointments, existingBlocks] = await Promise.all([
       prisma.appointment.findMany({
         where: {
+          barberId: targetBarberId,
           status: { in: [...ACTIVE_OCCUPYING_STATUSES] },
           startAt: { lt: dayEnd },
           endAt: { gt: dayStart },
@@ -54,6 +72,7 @@ export async function POST(request: NextRequest) {
       }),
       prisma.timeBlock.findMany({
         where: {
+          barberId: targetBarberId,
           startAt: { lt: dayEnd },
           endAt: { gt: dayStart },
         },
@@ -82,7 +101,7 @@ export async function POST(request: NextRequest) {
     const created = await prisma.appointment.create({
       data: {
         bookingCode,
-        barberId: session.barberId,
+        barberId: targetBarberId,
         clientName,
         clientPhone,
         startAt,
@@ -100,10 +119,16 @@ export async function POST(request: NextRequest) {
           })),
         },
       },
-      include: { services: true },
+      include: {
+        services: true,
+        barber: { select: { id: true, name: true } },
+      },
     });
 
-    return NextResponse.json({ appointment: created }, { status: 201 });
+    return NextResponse.json(
+      { appointment: { ...created, barberName: created.barber?.name ?? null } },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("POST /api/admin/appointments error:", error);
     return NextResponse.json({ error: "Erro ao criar encaixe manual." }, { status: 500 });

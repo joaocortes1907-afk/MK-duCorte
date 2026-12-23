@@ -14,6 +14,9 @@ import {
   Pencil,
   Loader2,
   X,
+  Users,
+  Crown,
+  User,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -38,6 +41,26 @@ interface FinanceResponse {
   period: Period;
   date: string;
   rangeLabel: string;
+  currentRole?: "ADMIN" | "BARBER";
+  barbers?: Array<{
+    id: string;
+    name: string;
+    role: "ADMIN" | "BARBER";
+    commissionPct: number;
+  }>;
+  barberBreakdown?: Array<{
+    barberId: string;
+    barberName: string;
+    role: "ADMIN" | "BARBER";
+    commissionPct: number;
+    completedCount: number;
+    revenueCents: number;
+    commissionCents: number;
+  }>;
+  myCommission?: {
+    commissionPct: number;
+    commissionCents: number;
+  };
   kpis: {
     grossRevenueCents: number;
     expensesCents: number;
@@ -84,6 +107,7 @@ function shiftDateByPeriod(dateStr: string, period: Period, dir: -1 | 1): string
 export function FinanceClient({ initialDate }: { initialDate: string }) {
   const [period, setPeriod] = useState<Period>("week");
   const [date, setDate] = useState(initialDate);
+  const [barberFilter, setBarberFilter] = useState<string>("ALL");
   const [data, setData] = useState<FinanceResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -99,13 +123,17 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
   const loadFinance = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/finance?period=${period}&date=${date}`);
+      const params = new URLSearchParams({ period, date });
+      if (barberFilter !== "ALL") {
+        params.set("barberId", barberFilter);
+      }
+      const res = await fetch(`/api/admin/finance?${params.toString()}`);
       const json = await res.json();
       if (res.ok) setData(json);
     } finally {
       setLoading(false);
     }
-  }, [period, date]);
+  }, [period, date, barberFilter]);
 
   useEffect(() => {
     loadFinance();
@@ -174,55 +202,81 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
     if (res.ok) loadFinance();
   };
 
+  const isBarber = data?.currentRole === "BARBER";
+  const isOwner = data?.currentRole === "ADMIN";
+  const barberBreakdown = data?.barberBreakdown ?? [];
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f2b632]">
-            Gestão de Caixa
+            {isBarber ? "Comissões & Produção" : "Gestão de Caixa"}
           </p>
           <h1 className="text-3xl font-bold tracking-tight text-white">
-            Dashboard Financeiro
+            {isBarber ? "Minha Produção & Comissão" : "Dashboard Financeiro"}
           </h1>
           <p className="text-xs text-zinc-300">
-            Faturamento bruto, despesas, lucro líquido e detalhamento por método de pagamento.
+            {isBarber
+              ? "Acompanhe sua comissão acumulada, faturamento gerado e atendimentos concluídos."
+              : "Faturamento bruto, despesas, lucro líquido, comissões da equipe e métodos de pagamento."}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openNewExpense}
-          className="mk-btn-gold inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-5 text-xs font-bold uppercase tracking-wider"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Nova Despesa
-        </button>
+        {isOwner && (
+          <button
+            type="button"
+            onClick={openNewExpense}
+            className="mk-btn-gold inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-5 text-xs font-bold uppercase tracking-wider"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Nova Despesa
+          </button>
+        )}
       </div>
 
       {/* Period Filters & Navigation */}
-      <div className="mk-card-glass flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex rounded-full border border-white/15 bg-black/70 p-1">
-          {(
-            [
-              { id: "day", label: "Dia" },
-              { id: "week", label: "Semana" },
-              { id: "month", label: "Mês" },
-              { id: "year", label: "Ano" },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setPeriod(item.id)}
-              className={`min-h-[36px] rounded-full px-3.5 text-xs font-bold uppercase tracking-wider transition ${
-                period === item.id
-                  ? "bg-[#f2b632] text-black shadow-[0_0_16px_rgba(242,182,50,0.3)]"
-                  : "text-zinc-300 hover:text-white"
-              }`}
+      <div className="mk-card-glass flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-full border border-white/15 bg-black/70 p-1">
+            {(
+              [
+                { id: "day", label: "Dia" },
+                { id: "week", label: "Semana" },
+                { id: "month", label: "Mês" },
+                { id: "year", label: "Ano" },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setPeriod(item.id)}
+                className={`min-h-[36px] rounded-full px-3.5 text-xs font-bold uppercase tracking-wider transition ${
+                  period === item.id
+                    ? "bg-[#f2b632] text-black shadow-[0_0_16px_rgba(242,182,50,0.3)]"
+                    : "text-zinc-300 hover:text-white"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          {isOwner && data?.barbers && data.barbers.length > 0 && (
+            <select
+              aria-label="Filtrar financeiro por barbeiro"
+              value={barberFilter}
+              onChange={(e) => setBarberFilter(e.target.value)}
+              className="min-h-[40px] rounded-xl border border-[#f2b632]/40 bg-black/80 px-3 text-xs font-semibold text-zinc-100 focus:border-[#f2b632] focus:outline-none"
             >
-              {item.label}
-            </button>
-          ))}
+              <option value="ALL">Toda a barbearia</option>
+              {data.barbers.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -261,61 +315,107 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
       ) : (
         <>
           {/* KPI Cards */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-zinc-300">
-                <span>Lucro Líquido</span>
-                <Wallet className="h-4 w-4 text-[#22C55E]" aria-hidden="true" />
+          {isBarber ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="mk-card-glass rounded-2xl border border-[#22C55E]/30 p-4 space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-zinc-300">
+                  <span>
+                    Minha Comissão ({data.myCommission?.commissionPct ?? 0}%)
+                  </span>
+                  <Wallet className="h-4 w-4 text-[#22C55E]" aria-hidden="true" />
+                </div>
+                <p className="text-xl font-extrabold text-[#22C55E] tabular-nums">
+                  {formatCurrencyBRL(data.myCommission?.commissionCents ?? 0)}
+                </p>
               </div>
-              <p
-                className={`text-xl font-extrabold tabular-nums ${
-                  data.kpis.netProfitCents >= 0 ? "text-[#22C55E]" : "text-[#EF4444]"
-                }`}
-              >
-                {formatCurrencyBRL(data.kpis.netProfitCents)}
-              </p>
-            </div>
 
-            <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-zinc-300">
-                <span>Faturamento Bruto</span>
-                <TrendingUp className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
+              <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-zinc-300">
+                  <span>Faturamento Gerado</span>
+                  <TrendingUp className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
+                </div>
+                <p className="text-xl font-extrabold text-[#f2b632] tabular-nums">
+                  {formatCurrencyBRL(data.kpis.grossRevenueCents)}
+                </p>
               </div>
-              <p className="text-xl font-extrabold text-[#f2b632] tabular-nums">
-                {formatCurrencyBRL(data.kpis.grossRevenueCents)}
-              </p>
-            </div>
 
-            <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-zinc-300">
-                <span>Despesas</span>
-                <TrendingDown className="h-4 w-4 text-[#EF4444]" aria-hidden="true" />
+              <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-zinc-300">
+                  <span>Meus Atendimentos</span>
+                  <Scissors className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
+                </div>
+                <p className="text-xl font-extrabold text-white tabular-nums">
+                  {data.kpis.completedCount}
+                </p>
               </div>
-              <p className="text-xl font-extrabold text-[#EF4444] tabular-nums">
-                {formatCurrencyBRL(data.kpis.expensesCents)}
-              </p>
-            </div>
 
-            <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-zinc-300">
-                <span>Atendimentos</span>
-                <Scissors className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
+              <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-zinc-300">
+                  <span>Ticket Médio</span>
+                  <Receipt className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
+                </div>
+                <p className="text-xl font-extrabold text-white tabular-nums">
+                  {formatCurrencyBRL(data.kpis.averageTicketCents)}
+                </p>
               </div>
-              <p className="text-xl font-extrabold text-white tabular-nums">
-                {data.kpis.completedCount}
-              </p>
             </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-zinc-300">
+                  <span>Lucro Líquido</span>
+                  <Wallet className="h-4 w-4 text-[#22C55E]" aria-hidden="true" />
+                </div>
+                <p
+                  className={`text-xl font-extrabold tabular-nums ${
+                    data.kpis.netProfitCents >= 0 ? "text-[#22C55E]" : "text-[#EF4444]"
+                  }`}
+                >
+                  {formatCurrencyBRL(data.kpis.netProfitCents)}
+                </p>
+              </div>
 
-            <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
-              <div className="flex items-center justify-between text-xs text-zinc-300">
-                <span>Ticket Médio</span>
-                <Receipt className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
+              <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-zinc-300">
+                  <span>Faturamento Bruto</span>
+                  <TrendingUp className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
+                </div>
+                <p className="text-xl font-extrabold text-[#f2b632] tabular-nums">
+                  {formatCurrencyBRL(data.kpis.grossRevenueCents)}
+                </p>
               </div>
-              <p className="text-xl font-extrabold text-white tabular-nums">
-                {formatCurrencyBRL(data.kpis.averageTicketCents)}
-              </p>
+
+              <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-zinc-300">
+                  <span>Despesas</span>
+                  <TrendingDown className="h-4 w-4 text-[#EF4444]" aria-hidden="true" />
+                </div>
+                <p className="text-xl font-extrabold text-[#EF4444] tabular-nums">
+                  {formatCurrencyBRL(data.kpis.expensesCents)}
+                </p>
+              </div>
+
+              <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-zinc-300">
+                  <span>Atendimentos</span>
+                  <Scissors className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
+                </div>
+                <p className="text-xl font-extrabold text-white tabular-nums">
+                  {data.kpis.completedCount}
+                </p>
+              </div>
+
+              <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-zinc-300">
+                  <span>Ticket Médio</span>
+                  <Receipt className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
+                </div>
+                <p className="text-xl font-extrabold text-white tabular-nums">
+                  {formatCurrencyBRL(data.kpis.averageTicketCents)}
+                </p>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Chart & Payment Breakdown */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -323,7 +423,9 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
               <div>
                 <h2 className="text-base font-bold text-white">Evolução no Período</h2>
                 <p className="text-xs text-zinc-300">
-                  Comparativo entre Faturamento Bruto (dourado) e Despesas (vermelho).
+                  {isBarber
+                    ? "Evolução do seu faturamento gerado no período."
+                    : "Comparativo entre Faturamento Bruto (dourado) e Despesas (vermelho)."}
                 </p>
               </div>
               <div className="h-72 w-full">
@@ -351,7 +453,9 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
                       ]}
                     />
                     <Bar dataKey="revenueReais" name="revenueReais" fill="#f2b632" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="expensesReais" name="expensesReais" fill="#EF4444" radius={[4, 4, 0, 0]} />
+                    {!isBarber && (
+                      <Bar dataKey="expensesReais" name="expensesReais" fill="#EF4444" radius={[4, 4, 0, 0]} />
+                    )}
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -388,60 +492,158 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
             </section>
           </div>
 
-          {/* Expenses Table / List */}
-          <section className="mk-card-glass rounded-2xl border p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-white">
-                Despesas do Período ({data.expenses.length})
-              </h2>
-            </div>
+          {/* Produção & Comissão por Barbeiro (Owner only) */}
+          {isOwner && barberBreakdown.length > 0 && (
+            <section className="mk-card-glass rounded-2xl border p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="flex items-center gap-2 text-base font-bold text-white">
+                    <Users className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
+                    Produção &amp; Comissão por Barbeiro
+                  </h2>
+                  <p className="text-xs text-zinc-300">
+                    Resumo de atendimentos concluídos, faturamento bruto e repasse de comissão no período.
+                  </p>
+                </div>
+              </div>
 
-            {data.expenses.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-white/15 p-8 text-center text-xs text-zinc-400">
-                Nenhuma despesa registrada neste período.
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[540px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-[#242428] text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                      <th className="pb-2.5 pr-4">Barbeiro</th>
+                      <th className="pb-2.5 px-3 text-right">Atendimentos</th>
+                      <th className="pb-2.5 px-3 text-right">Faturamento Bruto</th>
+                      <th className="pb-2.5 px-3 text-right">% Comissão</th>
+                      <th className="pb-2.5 pl-3 text-right">Valor de Repasse</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#242428]">
+                    {barberBreakdown.map((row) => {
+                      const rowIsAdmin = row.role === "ADMIN";
+                      return (
+                        <tr key={row.barberId} className="hover:bg-white/[0.02]">
+                          <td className="py-3 pr-4">
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-white">
+                                {row.barberName}
+                              </span>
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                                  rowIsAdmin
+                                    ? "border-[#f2b632]/40 bg-[#f2b632]/15 text-[#f2b632]"
+                                    : "border-white/15 bg-white/10 text-zinc-300"
+                                }`}
+                              >
+                                {rowIsAdmin ? (
+                                  <Crown className="h-2.5 w-2.5" aria-hidden="true" />
+                                ) : (
+                                  <User className="h-2.5 w-2.5" aria-hidden="true" />
+                                )}
+                                {rowIsAdmin ? "Dono" : "Barbeiro"}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-3 px-3 text-right font-semibold text-zinc-200 tabular-nums">
+                            {row.completedCount}
+                          </td>
+                          <td className="py-3 px-3 text-right font-semibold text-[#f2b632] tabular-nums">
+                            {formatCurrencyBRL(row.revenueCents)}
+                          </td>
+                          <td className="py-3 px-3 text-right text-zinc-300 tabular-nums">
+                            {row.commissionPct}%
+                          </td>
+                          <td className="py-3 pl-3 text-right font-extrabold text-[#22C55E] tabular-nums">
+                            {formatCurrencyBRL(row.commissionCents)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  {barberBreakdown.length > 1 && (
+                    <tfoot>
+                      <tr className="border-t border-white/15 text-xs font-bold text-zinc-200">
+                        <td className="pt-3 pr-4 uppercase tracking-wider text-zinc-400">
+                          Total da Equipe
+                        </td>
+                        <td className="pt-3 px-3 text-right tabular-nums">
+                          {barberBreakdown.reduce((acc, r) => acc + r.completedCount, 0)}
+                        </td>
+                        <td className="pt-3 px-3 text-right text-[#f2b632] tabular-nums">
+                          {formatCurrencyBRL(
+                            barberBreakdown.reduce((acc, r) => acc + r.revenueCents, 0)
+                          )}
+                        </td>
+                        <td className="pt-3 px-3 text-right text-zinc-500">—</td>
+                        <td className="pt-3 pl-3 text-right text-[#22C55E] tabular-nums">
+                          {formatCurrencyBRL(
+                            barberBreakdown.reduce((acc, r) => acc + r.commissionCents, 0)
+                          )}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
               </div>
-            ) : (
-              <div className="divide-y divide-[#242428]">
-                {data.expenses.map((exp) => (
-                  <div
-                    key={exp.id}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
-                  >
-                    <div>
-                      <p className="font-semibold text-white">{exp.description}</p>
-                      <p className="text-xs text-zinc-400">
-                        {exp.category} · {formatShopDateBR(exp.date)}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-[#EF4444] tabular-nums">
-                        - {formatCurrencyBRL(exp.amountCents)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => openEditExpense(exp)}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#242428] bg-[#18181B] text-zinc-300 transition hover:border-[#3A3A42] hover:text-white"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteExpense(exp.id)}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#242428] bg-[#18181B] text-[#EF4444] transition hover:border-[#EF4444]/50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+            </section>
+          )}
+
+          {/* Expenses Table / List (Owner only) */}
+          {!isBarber && (
+            <section className="mk-card-glass rounded-2xl border p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-bold text-white">
+                  Despesas do Período ({data.expenses.length})
+                </h2>
               </div>
-            )}
-          </section>
+
+              {data.expenses.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-white/15 p-8 text-center text-xs text-zinc-400">
+                  Nenhuma despesa registrada neste período.
+                </div>
+              ) : (
+                <div className="divide-y divide-[#242428]">
+                  {data.expenses.map((exp) => (
+                    <div
+                      key={exp.id}
+                      className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
+                    >
+                      <div>
+                        <p className="font-semibold text-white">{exp.description}</p>
+                        <p className="text-xs text-zinc-400">
+                          {exp.category} · {formatShopDateBR(exp.date)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-[#EF4444] tabular-nums">
+                          - {formatCurrencyBRL(exp.amountCents)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => openEditExpense(exp)}
+                          className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#242428] bg-[#18181B] text-zinc-300 transition hover:border-[#3A3A42] hover:text-white"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteExpense(exp.id)}
+                          className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#242428] bg-[#18181B] text-[#EF4444] transition hover:border-[#EF4444]/50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
         </>
       )}
 
       {/* Modal: Nova / Editar Despesa */}
-      {showExpenseModal && (
+      {isOwner && showExpenseModal && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
           <div className="mk-card-glass w-full max-w-md rounded-2xl border p-5 space-y-4">
             <div className="flex items-center justify-between">

@@ -6,12 +6,17 @@ import { BookingClient } from "@/components/public/BookingClient";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [settings, businessHours, services, clientSession] = await Promise.all([
+  const [settings, businessHours, services, barbers, clientSession] = await Promise.all([
     prisma.shopSettings.findUnique({ where: { id: "default" } }),
     prisma.businessHours.findMany({ orderBy: { dayOfWeek: "asc" } }),
     prisma.service.findMany({
       where: { isActive: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    }),
+    prisma.barber.findMany({
+      where: { isActive: true },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      select: { id: true, name: true, role: true },
     }),
     getClientSession(),
   ]);
@@ -50,6 +55,7 @@ export default async function HomePage() {
       shop={shop}
       businessHours={businessHours}
       services={services}
+      barbers={barbers}
       todayDateStr={toShopDateString(new Date())}
       initialClient={
         clientSession
