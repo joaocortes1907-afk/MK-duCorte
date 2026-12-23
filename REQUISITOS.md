@@ -4,7 +4,7 @@
 | :--- | :--- |
 | **Projeto** | Sistema Próprio de Agendamento e Gestão — Barbearia MK duCorte |
 | **Cliente** | Barbearia MK duCorte (Palmas/TO — Quadra ARSO 121, Av. LO 27, 20, ao lado do Medalhão de Ouro) |
-| **Versão** | 1.1 (MVP Web + PWA + Conta/Fidelidade + Desconto na Comanda + Rebrand Oficial) |
+| **Versão** | 2.0 (Multi-Barbeiro 4 Cadeiras + RBAC + Fidelidade com Resgate + `NO_SHOW` + Mini-CRM + Reagendamento + Desconto na Comanda) |
 | **Fuso Horário Oficial** | `America/Araguaina` (UTC-03:00) |
 | **Ambiente de Produção** | Vercel + Neon PostgreSQL (`https://mk-ducorte12.vercel.app`) |
 
@@ -14,152 +14,165 @@
 
 Substituir o aplicativo de terceiros (AppBarber) por uma plataforma **100% própria** da Barbearia MK duCorte, garantindo:
 - Eliminação de dependência externa e de instabilidades/perda de agendamentos causadas por terceiros;
-- Identidade visual autoral baseada na logo oficial (paleta monocromática em preto, grafite e branco de alto contraste, sem marcas de terceiros);
-- Posse total do banco de dados de clientes, atendimentos e histórico financeiro;
-- Operação unificada para **PC (bancada)** e **Celular (PWA instalável)**, preparada para evolução futura para aplicativo nativo (App Store e Google Play).
+- Identidade visual autoral baseada na logo oficial (visual editorial dark com fundo WebGL, tipografia Outfit/Plus Jakarta e destaques dourados refinados, sem marcas de terceiros);
+- Operação completa para **4 barbeiros simultâneos** (**Mikael — Dono** + **3 barbeiros da equipe**), com permissões e comissões separadas;
+- Posse total do banco de dados de clientes, histórico de atendimentos, fichas técnicas de corte, fidelidade e financeiro;
+- Operação unificada para **PC (bancada)** e **Celular (PWA instalável)**, pronta para evolução para aplicativo nativo (App Store e Google Play).
 
 ---
 
 ## 2. Escopo do Produto
 
-### 2.1 Escopo Entregue (Fase 1 — MVP Web + PWA)
-- Vitrine pública da barbearia e agendamento online em 3 passos;
-- Consulta e cancelamento de agendamentos pelo cliente;
-- Cadastro/login de clientes e programa de pontos de fidelidade;
-- Painel administrativo autenticado com Agenda (Dia/Semana), Encaixe Manual, Bloqueio de Horários, Cancelamento por Imprevisto e Fechamento de Emergência;
-- Fechamento de Comanda (Checkout) com ajuste de serviços, seleção de método de pagamento e **Desconto / Valor Combinado**;
-- Dashboard Financeiro completo (KPIs, gráfico evolutivo, breakdown por método de pagamento e gestão de despesas);
-- Gestão de catálogo de serviços e expediente semanal.
+### 2.1 Escopo Entregue (Fase 1 — Plataforma Web + PWA)
+- Vitrine pública da barbearia (desktop e mobile com menu compacto de 3 pontos) e agendamento online em 3 passos com **escolha de barbeiro** ou *"Sem preferência"*;
+- Consulta, cancelamento e **reagendamento rápido** pelo cliente;
+- Cadastro/login de clientes e **Programa de Fidelidade completo** (acúmulo + catálogo de prêmios + resgate real no checkout);
+- Painel administrativo autenticado com **RBAC (Dono `ADMIN` vs. Barbeiro `BARBER`)**:
+  - **Agenda (Dia/Semana)** por barbeiro ou visão consolidada (Dono), Encaixe Manual, Bloqueio de Horários, Controle de Faltas (`NO_SHOW`), **Reagendamento Rápido**, Cancelamento por Imprevisto (WhatsApp pronto) e Fechamento de Emergência;
+  - **Fechamento de Comanda (Checkout)** com ajuste de serviços, método de pagamento, **Desconto / Valor Combinado** e **Resgate de Pontos de Fidelidade**;
+  - **Mini-CRM (`/admin/clientes`)** com histórico unificado por WhatsApp, LTV, filtro de **sumidos (+30 dias)** com mensagem pronta de reativação, **Ficha Técnica do Corte** e configuração de prêmios de fidelidade;
+  - **Dashboard Financeiro** com KPIs, gráfico evolutivo, breakdown por pagamento, despesas (Dono) e **Produção & Comissões por Barbeiro** (visão individual para cada barbeiro);
+  - **Gestão de Equipe (`/admin/equipe`)**, Serviços (`/admin/servicos`) e Horários (`/admin/horarios`) exclusivas do Dono;
+- Segurança de acesso administrativo (remoção do link público do painel, `robots.txt` + meta `noindex`).
 
-### 2.2 Fora de Escopo Atual (Fase 2 — Aplicativo Nativo)
-- Envio automático de notificações push / lembretes automáticos (adiado para a fase de aplicativo nativo);
-- Publicação nas lojas App Store e Google Play;
-- Envio automático de mensagens via WhatsApp API paga (Evolution/Meta);
-- Gateway de pagamento online (Pix/Cartão no app), pacotes/assinaturas e controle de estoque.
+### 2.2 Escopo Futuro (Fase 2 — Aplicativo Nativo & Evoluções)
+- Publicação nas lojas **App Store** e **Google Play** com **Login Unificado por Permissão** (`CLIENT`, `BARBER`, `ADMIN`);
+- Envio automático de notificações push (lembretes 24h/2h antes, alertas de reagendamento/cancelamento e ciclo de retorno);
+- Pacote formal de **LGPD** (página `/privacidade`, consentimento registrado, exportação de dados e anonimização ao excluir conta);
+- Clube de assinatura recorrente (*Clube MK*), venda de produtos na comanda, fila de espera e sinal via Pix anti-no-show.
 
 ---
 
 ## 3. Atores (Perfis de Usuário)
 
-| Ator | Descrição |
-| :--- | :--- |
-| **Cliente Visitante** | Pessoa que acessa o site público sem login para consultar serviços, agendar horário e acompanhar/cancelar reservas via código + WhatsApp. |
-| **Cliente Autenticado** | Cliente com conta cadastrada (`/perfil`) que possui preenchimento automático no agendamento, histórico isolado em `/meus-agendamentos` e acúmulo de pontos de fidelidade. |
-| **Barbeiro Administrador** | Gestor autenticado no painel (`/admin`) com controle total sobre agenda, encaixes, bloqueios, fechamento de comanda (com desconto), financeiro, serviços e horários. |
+| Ator | Perfil (`role`) | Responsabilidades e Permissões |
+| :--- | :---: | :--- |
+| **Cliente Visitante** | — | Consulta serviços, escolhe barbeiro/horário, agenda sem login obrigatório e acompanha/reagenda/cancela via **WhatsApp + Código**. |
+| **Cliente Autenticado** | `CLIENT` | Possui autopreenchimento no agendamento, histórico isolado em `/meus-agendamentos`, saldo/extrato de pontos e acompanhamento de metas de prêmios em `/perfil`. |
+| **Barbeiro da Equipe** | `BARBER` | Acessa exclusivamente a **própria agenda** (atendimentos, encaixes, bloqueios, `NO_SHOW`, reagendar e fechar comanda), **Clientes** (ficha técnica) e **Meu Financeiro** (apenas própria produção e comissão). Sem acesso a despesas da loja, caixa de colegas ou configurações gerais. |
+| **Dono / Administrador** | `ADMIN` | Controle total: agenda dos 4 barbeiros com filtro, financeiro consolidado + despesas + comissões da equipe, Mini-CRM + prêmios de fidelidade, serviços, horários, modo emergência e gestão da **Equipe (`/admin/equipe`)**. |
 
 ---
 
 ## 4. Requisitos Funcionais (RF)
 
-### Módulo A — Vitrine Pública e Fluxo de Agendamento
-- **RF01 — Exibição institucional da barbearia:** O sistema deve exibir na página inicial (`/`) a logo oficial, nome *MK duCorte*, avaliação `5.0 ★`, status em tempo real (*Aberto para agendamentos* ou *Fechado por imprevisto*), endereço completo com referência (*Ao lado do Medalhão de Ouro*), link para Google Maps, expediente semanal, comodidades, formas de pagamento aceitas e botão direto para WhatsApp.
-- **RF02 — Catálogo de serviços com busca e ordenação:** O cliente deve visualizar apenas serviços ativos (`isActive = true`), podendo filtrar por texto e ordenar por Padrão, Nome ou Valor, exibindo preço formatado em BRL e duração.
-- **RF03 — Seleção múltipla de serviços (Passo 1):** O cliente deve poder selecionar 1 ou mais serviços no mesmo agendamento, com cálculo automático em tempo real do valor total e da duração total.
-- **RF04 — Escolha de data e horário livre (Passo 2):** O sistema deve exibir datas disponíveis até **30 dias à frente** e listar apenas horários válidos calculados no backend conforme expediente, almoço, bloqueios e agendamentos ativos.
-- **RF05 — Confirmação e geração de código (Passo 3):** O cliente deve informar Nome e WhatsApp (com máscara BR). Se estiver autenticado, os dados devem vir preenchidos automaticamente. Ao confirmar, o sistema deve gerar um código único (ex.: `MK-4F9A`), salvar a referência no `localStorage` (para visitantes) e oferecer atalho para falar no WhatsApp.
-- **RF06 — Bloqueio de novos agendamentos em modo emergência:** Quando a barbearia estiver fechada por imprevisto, a UI pública deve exibir um aviso destacado e a API deve rejeitar novas reservas com status `409 Conflict`.
+### Módulo A — Vitrine Pública e Fluxo de Agendamento Multi-Barbeiro
+- **RF01 — Vitrine institucional da barbearia:** Exibir na página inicial (`/`) a logo oficial, marca *MK duCorte*, status em tempo real (*Aberto para agendamentos* / *Fechado por imprevisto*), endereço com referência (*Ao lado do Medalhão de Ouro*), mapa/rota no Google Maps, expediente semanal, comodidades, formas de pagamento e atalho direto para WhatsApp.
+- **RF02 — Navegação limpa e segura (Desktop e Mobile):** Exibir menu desktop sem link público para `/admin`; no mobile (`<= 800px`), exibir apenas **Perfil** e um menu compacto de **3 pontos (`⋮`)** contendo *Meus Agendamentos*, *A barbearia*, *Serviços* e *Onde estamos*.
+- **RF03 — Catálogo de serviços com busca e ordenação:** Listar apenas serviços ativos (`isActive = true`), com filtro por texto e ordenação por Padrão, Nome ou Valor, exibindo preço em BRL e duração.
+- **RF04 — Seleção múltipla de serviços (Passo 1):** Permitir selecionar 1 ou mais serviços no mesmo agendamento, somando automaticamente valor e duração total.
+- **RF05 — Escolha de barbeiro, data e horário livre (Passo 2):** Permitir escolher entre **"Sem preferência"** (primeiro barbeiro livre) ou um dos barbeiros ativos (**Mikael**, **Barbeiro 2**, **Barbeiro 3**, **Barbeiro 4**), exibindo datas até **30 dias à frente** e horários disponíveis calculados no backend conforme a agenda do(s) profissional(is).
+- **RF06 — Confirmação e código de consulta (Passo 3):** Informar Nome e WhatsApp (autopreenchidos se logado), exibir resumo com profissional escolhido, gerar código único (ex.: `MK-4F9A`), salvar referência no `localStorage` (visitantes) e oferecer atalho para WhatsApp.
+- **RF07 — Bloqueio em modo emergência:** Quando a barbearia estiver fechada por imprevisto, exibir aviso na vitrine e rejeitar novos agendamentos na API com `409 Conflict`.
 
-### Módulo B — Consulta e Cancelamento pelo Cliente
-- **RF07 — Listagem de agendamentos do cliente:** Em `/meus-agendamentos`, clientes autenticados devem visualizar exclusivamente os agendamentos vinculados à sua conta; visitantes devem ver os agendamentos salvos no dispositivo (`localStorage`).
-- **RF08 — Consulta manual segura:** O sistema deve permitir consultar um agendamento informando **WhatsApp + Código de Consulta**, impedindo que terceiros acessem ou cancelem reservas usando apenas o telefone de outra pessoa.
-- **RF09 — Cancelamento online com janela mínima:** O cliente deve poder cancelar agendamentos futuros enquanto faltar pelo menos o tempo mínimo configurado (`minCancelNoticeMin`, padrão 2 horas). Abaixo desse prazo, o cancelamento online deve ser bloqueado e substituído por um botão direto para avisar o barbeiro no WhatsApp.
+### Módulo B — Consulta, Reagendamento e Cancelamento pelo Cliente
+- **RF08 — Listagem de agendamentos do cliente:** Em `/meus-agendamentos`, exibir o nome do profissional (`barberName`) e status (incluindo `NO_SHOW` — *Faltou*). Clientes autenticados veem apenas seus agendamentos; visitantes veem reservas do `localStorage`.
+- **RF09 — Consulta manual segura:** Permitir localizar reserva informando **WhatsApp + Código de Consulta**, impedindo visualização ou alteração por terceiros apenas com o telefone.
+- **RF10 — Cancelamento online com janela mínima:** Permitir cancelamento enquanto faltar pelo menos `minCancelNoticeMin` (padrão 2h); abaixo desse prazo, desabilitar o botão e exibir atalho para avisar no WhatsApp.
+- **RF11 — Reagendamento rápido pelo cliente:** Em agendamentos futuros `CONFIRMED` dentro do prazo permitido (`minCancelNoticeMin`), exibir botão **"Reagendar"** que abre modal com datas de 30 dias e horários livres do barbeiro vinculado (`POST /api/appointments/[code]/reschedule`), atualizando `startAt` e `endAt` atomicamente sem duplicar reserva.
 
-### Módulo C — Conta do Cliente e Programa de Fidelidade
-- **RF10 — Cadastro e autenticação de cliente:** O sistema deve permitir criar conta em `/perfil` com Nome, E-mail, WhatsApp e Senha (armazenada com hash `bcryptjs`), além de login e logout via cookie `HttpOnly`.
-- **RF11 — Gestão de perfil e conta:** O cliente autenticado deve poder editar nome/telefone, alterar a senha atual e excluir a própria conta mediante confirmação.
-- **RF12 — Acúmulo automático de pontos:** Ao concluir um atendimento no checkout, caso o agendamento esteja vinculado a uma conta de cliente (por `clientId` ou telefone cadastrado), o sistema deve creditar pontos proporcionalmente ao valor efetivamente pago.
-- **RF13 — Extrato de fidelidade:** O cliente deve visualizar em `/perfil` seu saldo atual de pontos, progresso de ciclo e histórico de transações de pontos (`LoyaltyTransaction`).
-- **RF14 — Isolamento de dados entre contas:** O login com diferentes contas no mesmo navegador não deve misturar ou exibir agendamentos de outro cliente.
+### Módulo C — Conta do Cliente e Programa de Fidelidade (Acúmulo + Resgate)
+- **RF12 — Cadastro, login e gestão da conta:** Permitir criar conta em `/perfil` (Nome, E-mail, WhatsApp, Senha `bcryptjs`), editar perfil, trocar senha e excluir conta.
+- **RF13 — Acúmulo automático de pontos:** Ao concluir atendimento no checkout, creditar **1 ponto por R\$ 1,00 efetivamente pago** (`Math.floor(totalCents / 100)`) na conta vinculada por `clientId` ou telefone.
+- **RF14 — Catálogo de prêmios e progresso de resgate:** Exibir em `/perfil` os prêmios ativos (ex.: *Barba Grátis — 200 pts* e *Corte Grátis — 300 pts*) com barra de progresso individual, pontos faltantes e selo *"Disponível!"* quando o cliente atingir a meta.
+- **RF15 — Extrato auditável de fidelidade:** Exibir histórico diferenciando visualmente pontos ganhos (`+pts`) e resgates realizados (`-pts`).
+- **RF16 — Isolamento de dados entre contas:** Logins diferentes no mesmo navegador não devem misturar agendamentos ou saldos.
 
-### Módulo D — Autenticação e Gestão de Agenda do Barbeiro
-- **RF15 — Login administrativo e proteção de rotas:** O acesso a `/admin/*` (exceto `/admin/login`) e `/api/admin/*` deve exigir sessão válida de barbeiro autenticado via cookie `HttpOnly`.
-- **RF16 — Visualização da agenda (Dia e Semana):** O barbeiro deve visualizar agendamentos e bloqueios em modo **Dia** ou **Semana**, com navegação anterior/próximo e filtros por status (`CONFIRMED`, `IN_CHAIR`, `COMPLETED`, `CANCELLED_CLIENT`, `CANCELLED_BARBER`).
-- **RF17 — Transição de status do atendimento:** O barbeiro deve poder marcar um agendamento confirmado como *Na cadeira* (`IN_CHAIR`) ou iniciar diretamente o fechamento da comanda.
-- **RF18 — Encaixe manual:** O barbeiro deve poder registrar agendamentos presenciais ou recebidos por WhatsApp (`source = WALK_IN`), com validação de conflito de horário e opção consciente de confirmação em caso de sobreposição.
-- **RF19 — Bloqueio de horários:** O barbeiro deve poder criar e remover bloqueios de intervalo (`TimeBlock`, ex.: almoço, folga, compromisso), removendo imediatamente esses horários da disponibilidade pública.
-- **RF20 — Cancelamento por imprevisto:** Ao cancelar um agendamento pelo painel, o barbeiro deve selecionar um motivo obrigatório (*Imprevisto pessoal, Problema de saúde, Falta de energia/água, Atraso na agenda, Outro*), informar observação opcional, escolher se o horário fica livre ou bloqueado e receber um botão de WhatsApp com mensagem educada pré-preenchida.
-- **RF21 — Fechamento de emergência da barbearia:** O barbeiro deve poder ativar/desativar o modo de fechamento por imprevisto (`isEmergencyClosed` + motivo opcional), mantendo os agendamentos já marcados acessíveis no painel.
+### Módulo D — Autenticação, Permissões (RBAC) e Gestão de Equipe
+- **RF17 — Login administrativo e proteção de rotas:** Exigir sessão JWT (`HttpOnly`) em `/admin/*` e `/api/admin/*`, identificando o barbeiro e seu perfil (`ADMIN` ou `BARBER`).
+- **RF18 — Menu e telas adaptadas ao perfil:** O **Dono (`ADMIN`)** acessa *Agenda, Clientes, Financeiro, Serviços, Horários e Equipe*; o **Barbeiro (`BARBER`)** acessa apenas *Agenda, Clientes e Meu Financeiro*.
+- **RF19 — Gestão de Equipe (`/admin/equipe` — exclusivo `ADMIN`):** Permitir listar, cadastrar, editar (nome, e-mail, nova senha opcional, `% de comissão`, perfil `ADMIN`/`BARBER`) e ativar/pausar barbeiros, impedindo desativar ou rebaixar o último administrador ativo.
 
-### Módulo E — Fechamento de Comanda e Desconto / Valor Combinado
-- **RF22 — Conferência e ajuste de serviços no checkout:** No modal de **Fechar Comanda**, o barbeiro deve poder adicionar ou remover serviços realizados, recalculando automaticamente o subtotal.
-- **RF23 — Aplicação de desconto ou valor combinado:** O barbeiro deve poder conceder um desconto informando **Desconto (R\$)** ou digitando diretamente o **Valor combinado (R\$)** fechado com o cliente (campos sincronizados em tempo real), com opção de registrar uma **Observação do desconto** (ex.: *"Cliente parceiro"*).
-- **RF24 — Seleção obrigatória de método de pagamento:** Para concluir a comanda, o barbeiro deve selecionar o método de pagamento (`PIX`, `CREDIT_CARD`, `DEBIT_CARD` ou `CASH`).
-- **RF25 — Registro e exibição do desconto:** Ao confirmar, o sistema deve gravar `status = COMPLETED`, `paidAt`, `paymentMethod`, `discountCents`, `discountNote` e `totalCents` (valor líquido recebido), exibindo o badge de desconto e a observação diretamente no card do atendimento concluído (desktop e mobile).
+### Módulo E — Agenda, Controle `NO_SHOW`, Reagendamento e Emergência
+- **RF20 — Agenda multi-barbeiro (Dia e Semana):** O Dono pode visualizar todos os barbeiros (com filtro por profissional e badge do barbeiro nos cards) ou um específico; cada Barbeiro vê exclusivamente a própria agenda.
+- **RF21 — Encaixe manual e bloqueio de horários:** Permitir criar encaixes (`WALK_IN`) e bloqueios (`TimeBlock`). O Dono escolhe o barbeiro alvo; o Barbeiro cria sempre na própria agenda. Conflitos são validados por barbeiro.
+- **RF22 — Transição de status e Controle de Faltas (`NO_SHOW`):** Permitir marcar `CONFIRMED` como *Na cadeira* (`IN_CHAIR`) ou **Faltou (`NO_SHOW`)** mediante confirmação. `NO_SHOW` libera o horário imediatamente e exibe alerta **`⚠ X falta(s)`** em agendamentos futuros do mesmo cliente.
+- **RF23 — Reagendamento rápido pelo barbeiro:** Permitir reagendar atendimentos `CONFIRMED` ou `IN_CHAIR` (`PATCH /api/admin/appointments/[id]/reschedule`) com validação de conflito no barbeiro dono da reserva e opção consciente de *"Reagendar mesmo assim"*.
+- **RF24 — Cancelamento por imprevisto:** Exigir motivo pré-definido + observação opcional, opção de manter o horário bloqueado para aquele barbeiro e geração imediata de link WhatsApp com mensagem educada pré-preenchida.
+- **RF25 — Fechamento de emergência (exclusivo `ADMIN`):** Toggle em `ShopSettings` para pausar instantaneamente novos agendamentos públicos mantendo os já marcados acessíveis.
 
-### Módulo F — Dashboard Financeiro e Despesas
-- **RF26 — Filtros de período financeiro:** O painel `/admin/financeiro` deve permitir filtrar por **Dia**, **Semana (segunda a domingo)**, **Mês** e **Ano** com navegação anterior/próximo no fuso `America/Araguaina`.
-- **RF27 — Indicadores (KPIs):** Exibir Lucro Líquido (`Faturamento Bruto - Despesas`), Faturamento Bruto (soma de `totalCents` dos atendimentos `COMPLETED` pelo `paidAt`), Despesas Totais, Quantidade de Atendimentos e Ticket Médio (retornando `R$ 0,00` quando houver 0 atendimentos, sem `NaN`).
-- **RF28 — Gráfico evolutivo e detalhamento por pagamento:** Exibir gráfico responsivo (Recharts) comparando faturamento e despesas no período e distribuição em R\$ e percentual (%) por método de pagamento.
-- **RF29 — Gestão de despesas:** Permitir cadastrar, listar e excluir despesas informando descrição, categoria, valor em R\$ e data.
+### Módulo F — Fechamento de Comanda (Desconto + Resgate de Fidelidade)
+- **RF26 — Ajuste de serviços e método de pagamento:** Conferir/alterar serviços no checkout e selecionar obrigatoriamente o método (`PIX`, `CREDIT_CARD`, `DEBIT_CARD`, `CASH`).
+- **RF27 — Desconto ou Valor Combinado:** Permitir informar **Desconto (R\$)** ou **Valor combinado (R\$)** (campos sincronizados) + observação opcional, exibindo o desconto e a observação no card do atendimento concluído.
+- **RF28 — Resgate de Prêmio de Fidelidade no Checkout:** Quando o cliente possuir conta cadastrada, exibir seu saldo de pontos e os prêmios ativos (desabilitando os sem saldo suficiente). Ao selecionar um prêmio, aplicar automaticamente o desconto correspondente, debitar os pontos e registrar a transação negativa em `LoyaltyTransaction`.
 
-### Módulo G — Catálogo de Serviços e Expediente
-- **RF30 — CRUD de serviços:** Permitir criar, editar (nome, preço, duração) e ativar/pausar serviços em `/admin/servicos`, utilizando desativação lógica (`isActive = false`) quando houver histórico para preservar a integridade financeira.
-- **RF31 — Configuração de expediente semanal:** Permitir configurar para cada dia da semana (Domingo a Sábado) se está aberto/fechado, horário de abertura, fechamento e intervalo de almoço opcional.
-- **RF32 — Configuração da política de cancelamento:** Permitir alterar a janela mínima de cancelamento online pelo cliente (`minCancelNoticeMin`).
+### Módulo G — Mini-CRM (`/admin/clientes`) e Prêmios
+- **RF29 — Base unificada de clientes:** Agrupar clientes cadastrados e visitantes por telefone normalizado exibindo visitas concluídas, total gasto (LTV), última visita, saldo de pontos, faltas (`NO_SHOW`) e próximo agendamento.
+- **RF30 — Busca, filtros e reativação de sumidos:** Filtrar por **Todos**, **Fidelidade**, **Sumidos (+30 dias)** e **Com faltas**, com botão de **WhatsApp** contendo mensagem pronta de reativação para clientes inativos há 30+ dias.
+- **RF31 — Ficha Técnica do Corte (`CustomerNote`):** Permitir salvar observações técnicas de corte por telefone (ex.: *"Mid fade navalhado, barba alinhada"*), exibindo um resumo diretamente nos cards da agenda.
+- **RF32 — Configuração de Prêmios de Fidelidade (exclusivo `ADMIN`):** Permitir alterar nome, descrição, custo em pontos, valor de desconto em R\$ e status ativo/pausado dos prêmios (`PATCH /api/admin/rewards/[id]`).
+
+### Módulo H — Financeiro, Comissões, Serviços e Horários
+- **RF33 — Dashboard Financeiro do Dono (`ADMIN`):** Filtros por Dia, Semana, Mês e Ano + filtro opcional por barbeiro; KPIs (Lucro Líquido, Faturamento Bruto, Despesas, Atendimentos, Ticket Médio), gráfico Recharts, detalhamento por método de pagamento, CRUD de despesas e tabela **Produção & Comissão por Barbeiro**.
+- **RF34 — Financeiro Individual do Barbeiro (`BARBER`):** Exibir apenas **Minha Comissão (`X%`)**, **Faturamento Gerado**, **Meus Atendimentos** e **Ticket Médio**, ocultando despesas da loja e faturamento dos demais barbeiros.
+- **RF35 — Gestão de Serviços e Horários (exclusivo `ADMIN`):** CRUD completo de serviços (desativação lógica via `isActive`) e configuração do expediente semanal, almoço opcional e janela mínima de cancelamento.
 
 ---
 
 ## 5. Regras de Negócio (RN)
 
-- **RN01 — Grade fixa de 15 minutos:** O motor de disponibilidade deve gerar horários em incrementos fixos de 15 minutos (`09:00`, `09:15`, `09:30`...) para suportar serviços de 15 minutos (ex.: Barba).
-- **RN02 — Validade de slot:** Um horário inicial `S` com duração total `D` só é válido se:
-  1. `S >= abertura` e `S + D <= fechamento`;
-  2. Não sobrepor o intervalo de almoço configurado;
-  3. Não sobrepor nenhum `TimeBlock` nem agendamento com status `CONFIRMED` ou `IN_CHAIR` (`startA < endB && endA > startB`);
-  4. Para o dia atual, `S >= agora + 30 min` no fuso `America/Araguaina`.
-- **RN03 — Proteção contra concorrência (Double-Booking):** A rota `POST /api/appointments` deve revalidar expediente, modo emergência e ausência de conflito dentro de uma transação de banco (`prisma.$transaction`), retornando `409 Conflict` caso o horário tenha sido ocupado simultaneamente.
-- **RN04 — Precisão monetária em centavos:** Todos os valores monetários (`priceCents`, `totalCents`, `discountCents`, `amountCents`) devem ser armazenados e calculados exclusivamente como inteiros em centavos (`Int`) — nunca `Float`.
-- **RN05 — Snapshot histórico de serviços:** Ao criar ou atualizar os itens de um agendamento (`AppointmentService`), o sistema deve gravar `serviceName`, `priceCents` e `durationMin` do momento, garantindo que futuras alterações de preço no catálogo não alterem o faturamento passado.
-- **RN06 — Regras de desconto no checkout:**
-  - `discountCents` deve ser um inteiro `>= 0` e `<= subtotalCents` (suportando inclusive cortesia total de 100%, resultando em `totalCents = 0`);
-  - Descontos negativos, fracionários ou superiores ao subtotal devem ser rejeitados pela API com `400 Bad Request`;
-  - Quando `discountCents === 0`, `discountNote` deve ser salvo como `null`;
-  - `totalCents` persiste sempre o valor efetivamente pago (`subtotalCents - discountCents`).
-- **RN07 — Regra de pontuação de fidelidade:** O cliente ganha `Math.floor(totalCents / 100)` pontos (1 ponto a cada R\$ 1,00 efetivamente pago após desconto). Em cortesias de `R$ 0,00`, nenhum ponto é creditado, e atendimentos já concluídos não podem pontuar em duplicidade.
-- **RN08 — Janela mínima de cancelamento:** Cancelamentos pelo cliente são permitidos somente se `(startAt - agora) >= minCancelNoticeMin`.
-- **RN09 — Normalização de telefone brasileiro:** O sistema aceita entrada com máscara no frontend, valida 10 ou 11 dígitos brasileiros via Zod e persiste normalizado com DDI `55` (ex.: `5563984285282`) para uso consistente em buscas e links `wa.me`.
-- **RN10 — Integridade de despesas e lucro:** O lucro líquido do período é calculado estritamente como `Faturamento Bruto (COMPLETED por paidAt) - Despesas (por date)`.
+- **RN01 — Grade fixa de 15 minutos:** Geração de slots em incrementos de 15 minutos (`09:00`, `09:15`, `09:30`...) para suportar serviços de 15 min (Barba).
+- **RN02 — Disponibilidade multi-barbeiro:**
+  - Com barbeiro específico selecionado: um slot `[S, S + D]` é válido se estiver dentro do expediente, fora do almoço, com `S >= agora + 30 min` (no dia atual) e sem sobrepor `TimeBlock` nem agendamentos `CONFIRMED`/`IN_CHAIR` **daquele barbeiro**;
+  - Com *"Sem preferência"* (`ANY`): retorna a união dos slots livres onde **pelo menos um barbeiro ativo** está disponível; na confirmação, aloca automaticamente no primeiro barbeiro livre ordenado por `sortOrder`.
+- **RN03 — Proteção contra concorrência (Double-Booking):** Criação (`POST /api/appointments`) e reagendamento (`POST /api/appointments/[code]/reschedule`) revalidam disponibilidade e conflitos dentro de `prisma.$transaction`, retornando `409 Conflict` em caso de disputa simultânea.
+- **RN04 — Precisão monetária em centavos:** Todos os valores monetários (`priceCents`, `totalCents`, `discountCents`, `amountCents`, `commissionCents`) são inteiros em centavos (`Int`) — nunca `Float`.
+- **RN05 — Snapshot histórico de serviços:** `AppointmentService` persiste `serviceName`, `priceCents` e `durationMin` do momento, blindando o histórico financeiro contra reajustes futuros.
+- **RN06 — Regras de desconto no checkout:** `0 <= discountCents <= subtotalCents`; valores inválidos retornam `400 Bad Request`; `totalCents = subtotalCents - discountCents`.
+- **RN07 — Acúmulo e resgate atômico de fidelidade:**
+  - Resgate debita pontos via `updateMany` condicional (`loyaltyPoints >= pointsCost`) e trava `redeemedPoints === 0` dentro de `$transaction`, impedindo duplo resgate e saldo negativo;
+  - Pontos ganhos = `Math.floor(totalCents / 100)` sobre o valor efetivamente pago (cortesia `R$ 0,00` gera 0 pontos e atendimentos já concluídos não pontuam novamente).
+- **RN08 — Comportamento de `NO_SHOW`:** `NO_SHOW` não ocupa agenda (`ACTIVE_OCCUPYING_STATUSES` contém apenas `CONFIRMED` e `IN_CHAIR`) e não entra no faturamento.
+- **RN09 — Isolamento estrito por perfil (RBAC):** Rotas `/api/admin/**` validam `session.role` e `barberId` no servidor; tentativas de um `BARBER` acessar/alterar recursos de outro barbeiro ou configurações do Dono retornam `403 Forbidden`.
+- **RN10 — Cálculo de comissão por barbeiro:** `commissionCents = Math.round((revenueCents * commissionPct) / 100)` sobre o faturamento concluído (`totalCents`) de cada barbeiro no período.
+- **RN11 — Janela mínima de cancelamento e reagendamento:** Ações online do cliente exigem `(startAt - agora) >= minCancelNoticeMin`.
+- **RN12 — Normalização de telefone BR:** Validação de 10 ou 11 dígitos brasileiros via Zod e persistência normalizada com DDI `55` (ex.: `5563984285282`).
 
 ---
 
 ## 6. Requisitos Não-Funcionais (RNF)
 
-- **RNF01 — Segurança e Autenticação:** Senhas criptografadas com `bcryptjs`; sessões separadas para barbeiro e cliente assinadas com JWT (`jose`) em cookies `HttpOnly`, `SameSite=Lax` e `Secure` em produção.
-- **RNF02 — Validação rigorosa de entradas:** Todos os payloads de API devem ser validados com **Zod** no servidor antes de qualquer operação de banco.
-- **RNF03 — Fuso horário determinístico:** Todos os cálculos de agenda, disponibilidade, cancelamento e filtros financeiros devem operar de forma consistente no fuso `America/Araguaina`, independentemente do fuso do servidor (ex.: UTC na Vercel).
-- **RNF04 — Responsividade Mobile-First:** Layout adaptado para desktop (2 colunas na vitrine e sidebar fixa no `/admin`) e smartphone (bottom navigation fixa no `/admin`, sem overflow horizontal em telas de `375px` e alvos de toque `>= 44px`).
-- **RNF05 — Identidade Visual Própria:** Tema Dark Mode monocromático (`#070708`, `#111113`, `#242428`, destaque `#FAFAFA`) derivado da logo oficial `/logo-mk.jpg`, com marca d'água sutil e cores semânticas restritas a estados funcionais (`#22C55E`, `#F59E0B`, `#EF4444`).
-- **RNF06 — PWA Instalável:** Manifesto web (`public/manifest.json`), metadados iOS/Android e ícones monocromáticos configurados para instalação direta na tela inicial.
-- **RNF07 — Localização:** Interface 100% em `pt-BR`, valores monetários formatados via `Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })` e ícones padronizados (`lucide-react`).
-- **RNF08 — Compatibilidade de Banco de Dados:** Schema Prisma compatível com **PostgreSQL (Neon)** em produção, utilizando valores padrão seguros (`@default(0)` / campos opcionais) para evolução sem perda de dados.
-- **RNF09 — Testabilidade e Qualidade de Código:** TypeScript com `strict: true` (zero erros no `tsc --noEmit`) e cobertura de testes unitários automatizados (Vitest) para as regras críticas de domínio.
-- **RNF10 — Disponibilidade em Nuvem:** Deploy contínuo automatizado via GitHub → Vercel com banco gerenciado Neon.
+- **RNF01 — Segurança, Autenticação e Ocultação de Admin:** Senhas em `bcryptjs`, sessões JWT (`jose`) em cookies `HttpOnly` (`SameSite=Lax`, `Secure` em produção), ausência de link público para `/admin` na vitrine, `public/robots.txt` bloqueando `/admin` e `/api`, e meta tag `noindex, nofollow` em `/admin/*`.
+- **RNF02 — Validação rigorosa de entradas:** Todos os payloads validados com **Zod** no servidor.
+- **RNF03 — Fuso horário determinístico:** Todos os cálculos de agenda, disponibilidade e filtros financeiros operam no fuso `America/Araguaina`.
+- **RNF04 — Responsividade Mobile-First:** Alvos de toque `>= 44px`, zero overflow horizontal em `375px`, menu mobile de 3 pontos na vitrine e barra inferior adaptativa no `/admin` (6 itens para `ADMIN`, 3 para `BARBER`).
+- **RNF05 — Identidade Visual Própria:** Visual editorial dark baseado na logo `/logo-mk.jpg` (tipografia Outfit / Plus Jakarta Sans, fundo WebGL + marca d'água sutil e acentos dourados `#F2B632`).
+- **RNF06 — PWA Instalável:** Manifesto web (`public/manifest.json`) e ícones configurados para instalação no celular e PC.
+- **RNF07 — Localização:** 100% em `pt-BR`, moeda via `Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })` e ícones `lucide-react`.
+- **RNF08 — Compatibilidade PostgreSQL (Neon):** Schema Prisma com campos opcionais ou `@default` seguros para evolução contínua sem perda de dados.
+- **RNF09 — Qualidade e Testes Automatizados:** TypeScript `strict: true` (0 erros no `tsc --noEmit`) e cobertura de regras de domínio com **Vitest**.
+- **RNF10 — Deploy Contínuo:** Pipeline automatizado GitHub → Vercel com `prisma generate && prisma db push && seed && next build`.
 
 ---
 
-## 7. Modelo de Dados (Resumo das Entidades)
+## 7. Modelo de Dados (Entidades Prisma)
 
 | Entidade | Responsabilidade |
 | :--- | :--- |
-| `ShopSettings` | Configurações da barbearia (nome, endereço, telefone, janela de cancelamento, modo emergência, comodidades e pagamentos). |
-| `Barber` | Profissionais administradores com acesso autenticado ao painel. |
-| `BusinessHours` | Expediente semanal (dia da semana, abertura, fechamento e almoço opcional). |
-| `Service` | Catálogo de serviços com preço em centavos, duração em minutos e status `isActive`. |
+| `ShopSettings` | Configurações gerais (nome, endereço, telefone, janela de cancelamento, modo emergência, comodidades e pagamentos). |
+| `Barber` | Profissionais da barbearia (`name`, `email`, `passwordHash`, `role` `ADMIN`/`BARBER`, `commissionPct`, `sortOrder`, `isActive`). |
+| `BusinessHours` | Expediente semanal (dia, abertura, fechamento e almoço opcional). |
+| `Service` | Catálogo de serviços (`priceCents`, `durationMin`, `isActive`). |
 | `Client` | Contas de clientes autenticados com saldo acumulado de `loyaltyPoints`. |
-| `LoyaltyTransaction` | Extrato auditável de créditos de pontos vinculados a atendimentos concluídos. |
-| `Appointment` | Agendamentos com código único, horários, status, método de pagamento, `discountCents`, `discountNote` e `totalCents`. |
+| `LoyaltyReward` | Prêmios configuráveis de fidelidade (`name`, `description`, `pointsCost`, `discountCents`, `isActive`). |
+| `LoyaltyTransaction` | Extrato auditável de créditos (`+`) e resgates (`-`) de pontos. |
+| `CustomerNote` | Ficha técnica do corte por telefone normalizado (atende clientes com e sem conta). |
+| `Appointment` | Agendamentos vinculados a `barberId`, código único, status (incl. `NO_SHOW`), `discountCents`, `discountNote`, `redeemedRewardId`, `redeemedPoints` e `totalCents`. |
 | `AppointmentService` | Snapshot imutável dos serviços executados em cada atendimento. |
-| `TimeBlock` | Bloqueios manuais de agenda do barbeiro. |
-| `Expense` | Lançamentos de despesas operacionais para apuração do lucro líquido. |
+| `TimeBlock` | Bloqueios manuais de agenda por barbeiro. |
+| `Expense` | Lançamentos de despesas da barbearia (acesso exclusivo `ADMIN`). |
 
 ---
 
 ## 8. Matriz de Verificação (Regras Críticas vs. Testes Automatizados)
 
 | Regra / Requisito | Suíte de Teste | Status |
-| :--- | :--- | :--- |
+| :--- | :--- | :---: |
 | `RN01`, `RN02` — Grade 15 min, almoço, bloqueios, antecedência e overlap | [`tests/slots.test.ts`](./tests/slots.test.ts) | Aprovado (6 testes) |
-| `RN08` — Janela mínima de cancelamento (2h) | [`tests/cancellation.test.ts`](./tests/cancellation.test.ts) | Aprovado (3 testes) |
-| `RN04`, `RN10` — KPIs financeiros em centavos e Ticket Médio com 0 atendimentos | [`tests/finance.test.ts`](./tests/finance.test.ts) | Aprovado (2 testes) |
-| `RN04`, `RN06`, `RF23` — Desconto / valor combinado no checkout e validação Zod | [`tests/checkout-discount.test.ts`](./tests/checkout-discount.test.ts) | Aprovado (12 testes) |
-| `RN09` — Normalização e máscara de telefone BR (DDI 55) | [`tests/phone.test.ts`](./tests/phone.test.ts) | Aprovado (3 testes) |
+| `RN11` — Janela mínima de cancelamento/reagendamento (2h) | [`tests/cancellation.test.ts`](./tests/cancellation.test.ts) | Aprovado (3 testes) |
+| `RN04` — KPIs financeiros em centavos e Ticket Médio com 0 atendimentos | [`tests/finance.test.ts`](./tests/finance.test.ts) | Aprovado (2 testes) |
+| `RN04`, `RN06`, `RF27` — Desconto / valor combinado no checkout e Zod | [`tests/checkout-discount.test.ts`](./tests/checkout-discount.test.ts) | Aprovado (12 testes) |
+| `RN07`, `RN08`, `RF11`, `RF31` — Resgate de fidelidade, `NO_SHOW`, reagendamento e ficha técnica | [`tests/loyalty-and-reschedule.test.ts`](./tests/loyalty-and-reschedule.test.ts) | Aprovado (13 testes) |
+| `RN02`, `RN09`, `RN10`, `RF19` — Multi-barbeiro, schemas de equipe e comissões em centavos | [`tests/multi-barber.test.ts`](./tests/multi-barber.test.ts) | Aprovado (10 testes) |
+| `RN12` — Normalização e máscara de telefone BR (DDI 55) | [`tests/phone.test.ts`](./tests/phone.test.ts) | Aprovado (3 testes) |
+| **Total Geral** | **7 arquivos de teste (Vitest)** | **49/49 Aprovados** |
