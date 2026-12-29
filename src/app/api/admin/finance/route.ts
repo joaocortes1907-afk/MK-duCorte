@@ -12,7 +12,7 @@ import {
   toShopTimeString,
 } from "@/lib/timezone";
 import { dateRegex } from "@/lib/validators";
-import { DAY_SHORT_PT } from "@/domain/types";
+import { DAY_SHORT_PT, PAYMENT_METHODS, PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/domain/types";
 
 type FinancePeriod = "day" | "week" | "month" | "year";
 
@@ -134,7 +134,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const [allPeriodAppointments, expenses, allBarbers] = await Promise.all([
+    const [allPeriodAppointments, allPeriodProductSales, expenses, allBarbers] = await Promise.all([
       prisma.appointment.findMany({
         where: {
           status: "COMPLETED",
@@ -143,9 +143,36 @@ export async function GET(request: NextRequest) {
         },
         include: {
           services: true,
-          barber: { select: { id: true, name: true, role: true, commissionPct: true } },
+          products: true,
+          barber: {
+            select: {
+              id: true,
+              name: true,
+              role: true,
+              commissionPct: true,
+              productCommissionPct: true,
+            },
+          },
         },
         orderBy: { paidAt: "desc" },
+      }),
+      prisma.productSale.findMany({
+        where: {
+          soldAt: { gte: start, lt: end },
+          ...(!isOwner ? { barberId: session.barberId } : {}),
+        },
+        include: {
+          barber: {
+            select: {
+              id: true,
+              name: true,
+              role: true,
+              commissionPct: true,
+              productCommissionPct: true,
+            },
+          },
+        },
+        orderBy: { soldAt: "desc" },
       }),
       isOwner && !filterBarberId
         ? prisma.expense.findMany({
@@ -158,11 +185,25 @@ export async function GET(request: NextRequest) {
       isOwner
         ? prisma.barber.findMany({
             orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-            select: { id: true, name: true, role: true, commissionPct: true, isActive: true },
+            select: {
+              id: true,
+              name: true,
+              role: true,
+              commissionPct: true,
+              productCommissionPct: true,
+              isActive: true,
+            },
           })
         : prisma.barber.findMany({
             where: { id: session.barberId },
-            select: { id: true, name: true, role: true, commissionPct: true, isActive: true },
+            select: {
+              id: true,
+              name: true,
+              role: true,
+              commissionPct: true,
+              productCommissionPct: true,
+              isActive: true,
+            },
           }),
     ]);
 
@@ -170,7 +211,90 @@ export async function GET(request: NextRequest) {
       ? allPeriodAppointments.filter((a) => a.barberId === filterBarberId)
       : allPeriodAppointments;
 
-    const kpis = calculateFinanceKpis(completedAppointments, expenses);
+    const periodProductSales = filterBarberId
+      ? allPeriodProductSales.filter((s) => s.barberId === filterBarberId)
+      : allPeriodProductSales;
+
+    const splitAppointmentRevenue = (appt: {
+      totalCents: number;
+      products: Array<{ unitPriceCents: number; quantity: number }>;
+    }) => {
+      const apptProductsGross = appt.products.reduce(
+        (acc, p) => acc + p.unitPriceCents * p.quantity,
+        0
+      );
+      const apptProductsNet = Math.min(appt.totalCents, apptProductsGross);
+      const apptServicesNet = appt.totalCents - apptProductsNet;
+      const apptProductUnits = appt.products.reduce((acc, p) => acc + p.quantity, 0);
+      return { apptServicesNet, apptProductsNet, apptProductUnits };
+    };
+
+    const baseKpis = calculateFinanceKpis(completedAppointments, expenses);
+
+    let serviceRevenueCents = 0;
+    let apptProductRevenueCents = 0;
+    let productSalesCount = 0;
+
+    for (const appt of completedAppointments) {
+      const { apptServicesNet, apptProductsNet, apptProductUnits } = splitAppointmentRevenue(appt);
+      serviceRevenueCents += apptServicesNet;
+      apptProductRevenueCents += apptProductsNet;
+      productSalesCount += apptProductUnits;
+    }
+
+    let standaloneProductRevenueCents = 0;
+    for (const sale of periodProductSales) {
+      standaloneProductRevenueCents += sale.totalCents;
+      productSalesCount += sale.quantity;
+    }
+
+    const productRevenueCents = apptProductRevenueCents + standaloneProductRevenueCents;
+    const grossRevenueCents = baseKpis.grossRevenueCents + standaloneProductRevenueCents;
+
+    const methodTotals: Record<PaymentMethod, { totalCents: number; count: number }> = {
+      PIX: { totalCents: 0, count: 0 },
+      CREDIT_CARD: { totalCents: 0, count: 0 },
+      DEBIT_CARD: { totalCents: 0, count: 0 },
+      CASH: { totalCents: 0, count: 0 },
+    };
+
+    for (const item of baseKpis.paymentBreakdown) {
+      methodTotals[item.method].totalCents += item.totalCents;
+      methodTotals[item.method].count += item.count;
+    }
+
+    for (const sale of periodProductSales) {
+      if (sale.paymentMethod && sale.paymentMethod in methodTotals) {
+        const m = sale.paymentMethod as PaymentMethod;
+        methodTotals[m].totalCents += sale.totalCents;
+        methodTotals[m].count += 1;
+      }
+    }
+
+    const paymentBreakdown = PAYMENT_METHODS.map((method) => {
+      const entry = methodTotals[method];
+      const percentage =
+        grossRevenueCents === 0
+          ? 0
+          : Math.round((entry.totalCents / grossRevenueCents) * 1000) / 10;
+      return {
+        method,
+        label: PAYMENT_METHOD_LABELS[method],
+        totalCents: entry.totalCents,
+        count: entry.count,
+        percentage,
+      };
+    });
+
+    const kpis = {
+      ...baseKpis,
+      grossRevenueCents,
+      serviceRevenueCents,
+      productRevenueCents,
+      productSalesCount,
+      netProfitCents: grossRevenueCents - baseKpis.expensesCents,
+      paymentBreakdown,
+    };
 
     const bucketMap = new Map(buckets.map((b) => [b.key, b]));
 
@@ -190,6 +314,14 @@ export async function GET(request: NextRequest) {
       const bucket = bucketMap.get(key);
       if (bucket) {
         bucket.revenueCents += appt.totalCents;
+      }
+    }
+
+    for (const sale of periodProductSales) {
+      const key = getBucketKey(sale.soldAt);
+      const bucket = bucketMap.get(key);
+      if (bucket) {
+        bucket.revenueCents += sale.totalCents;
       }
     }
 
@@ -216,10 +348,20 @@ export async function GET(request: NextRequest) {
       barberName: appt.barber?.name ?? null,
     }));
 
+    const recentProductSales = periodProductSales.slice(0, 20).map((sale) => ({
+      ...sale,
+      barberName: sale.barber?.name ?? null,
+    }));
+
     if (!isOwner) {
       const myBarber = allBarbers[0];
       const commissionPct = myBarber?.commissionPct ?? 50;
-      const commissionCents = Math.round((kpis.grossRevenueCents * commissionPct) / 100);
+      const productCommissionPct = myBarber?.productCommissionPct ?? 50;
+      const serviceCommissionCents = Math.round((serviceRevenueCents * commissionPct) / 100);
+      const productCommissionCents = Math.round(
+        (productRevenueCents * productCommissionPct) / 100
+      );
+      const commissionCents = serviceCommissionCents + productCommissionCents;
 
       return NextResponse.json({
         period,
@@ -233,6 +375,11 @@ export async function GET(request: NextRequest) {
         },
         myCommission: {
           commissionPct,
+          productCommissionPct,
+          serviceRevenueCents,
+          productRevenueCents,
+          serviceCommissionCents,
+          productCommissionCents,
           commissionCents,
         },
         barberBreakdown: [],
@@ -240,6 +387,7 @@ export async function GET(request: NextRequest) {
         series,
         expenses: [],
         recentCompleted,
+        recentProductSales,
       });
     }
 
@@ -250,8 +398,13 @@ export async function GET(request: NextRequest) {
         barberName: string;
         role: string;
         commissionPct: number;
+        productCommissionPct: number;
         completedCount: number;
+        serviceRevenueCents: number;
+        productRevenueCents: number;
         revenueCents: number;
+        serviceCommissionCents: number;
+        productCommissionCents: number;
         commissionCents: number;
       }
     >();
@@ -263,17 +416,25 @@ export async function GET(request: NextRequest) {
           barberName: b.name,
           role: b.role,
           commissionPct: b.commissionPct,
+          productCommissionPct: b.productCommissionPct,
           completedCount: 0,
+          serviceRevenueCents: 0,
+          productRevenueCents: 0,
           revenueCents: 0,
+          serviceCommissionCents: 0,
+          productCommissionCents: 0,
           commissionCents: 0,
         });
       }
     }
 
     for (const appt of allPeriodAppointments) {
+      const { apptServicesNet, apptProductsNet } = splitAppointmentRevenue(appt);
       const existingEntry = breakdownMap.get(appt.barberId);
       if (existingEntry) {
         existingEntry.completedCount += 1;
+        existingEntry.serviceRevenueCents += apptServicesNet;
+        existingEntry.productRevenueCents += apptProductsNet;
         existingEntry.revenueCents += appt.totalCents;
       } else {
         breakdownMap.set(appt.barberId, {
@@ -281,21 +442,65 @@ export async function GET(request: NextRequest) {
           barberName: appt.barber?.name ?? "Barbeiro",
           role: appt.barber?.role ?? "BARBER",
           commissionPct: appt.barber?.commissionPct ?? 50,
+          productCommissionPct: appt.barber?.productCommissionPct ?? 50,
           completedCount: 1,
+          serviceRevenueCents: apptServicesNet,
+          productRevenueCents: apptProductsNet,
           revenueCents: appt.totalCents,
+          serviceCommissionCents: 0,
+          productCommissionCents: 0,
           commissionCents: 0,
         });
       }
     }
 
-    const barberBreakdown = Array.from(breakdownMap.values()).map((entry) => ({
-      ...entry,
-      commissionCents: Math.round((entry.revenueCents * entry.commissionPct) / 100),
-    }));
+    for (const sale of allPeriodProductSales) {
+      const existingEntry = breakdownMap.get(sale.barberId);
+      if (existingEntry) {
+        existingEntry.productRevenueCents += sale.totalCents;
+        existingEntry.revenueCents += sale.totalCents;
+      } else {
+        breakdownMap.set(sale.barberId, {
+          barberId: sale.barberId,
+          barberName: sale.barber?.name ?? "Barbeiro",
+          role: sale.barber?.role ?? "BARBER",
+          commissionPct: sale.barber?.commissionPct ?? 50,
+          productCommissionPct: sale.barber?.productCommissionPct ?? 50,
+          completedCount: 0,
+          serviceRevenueCents: 0,
+          productRevenueCents: sale.totalCents,
+          revenueCents: sale.totalCents,
+          serviceCommissionCents: 0,
+          productCommissionCents: 0,
+          commissionCents: 0,
+        });
+      }
+    }
+
+    const barberBreakdown = Array.from(breakdownMap.values()).map((entry) => {
+      const serviceCommissionCents = Math.round(
+        (entry.serviceRevenueCents * entry.commissionPct) / 100
+      );
+      const productCommissionCents = Math.round(
+        (entry.productRevenueCents * entry.productCommissionPct) / 100
+      );
+      return {
+        ...entry,
+        serviceCommissionCents,
+        productCommissionCents,
+        commissionCents: serviceCommissionCents + productCommissionCents,
+      };
+    });
 
     const activeBarbersList = allBarbers
       .filter((b) => b.isActive)
-      .map((b) => ({ id: b.id, name: b.name, role: b.role, commissionPct: b.commissionPct }));
+      .map((b) => ({
+        id: b.id,
+        name: b.name,
+        role: b.role,
+        commissionPct: b.commissionPct,
+        productCommissionPct: b.productCommissionPct,
+      }));
 
     return NextResponse.json({
       period,
@@ -308,6 +513,7 @@ export async function GET(request: NextRequest) {
       series,
       expenses,
       recentCompleted,
+      recentProductSales,
     });
   } catch (error) {
     console.error("GET /api/admin/finance error:", error);

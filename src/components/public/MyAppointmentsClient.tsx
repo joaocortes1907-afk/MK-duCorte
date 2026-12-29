@@ -15,6 +15,7 @@ import {
   Ticket,
   AlertCircle,
   Scissors,
+  Star,
 } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { loadStoredBookings, saveStoredBooking } from "@/lib/client-storage";
@@ -60,7 +61,21 @@ interface ClientAppointmentItem {
     priceCents: number;
     durationMin: number;
   }>;
+  review?: {
+    id: string;
+    rating: number;
+    comment: string | null;
+    createdAt: string;
+  } | null;
 }
+
+const RATING_LABELS: Record<number, string> = {
+  1: "1 — Ruim",
+  2: "2 — Regular",
+  3: "3 — Bom",
+  4: "4 — Muito bom",
+  5: "5 — Excelente",
+};
 
 function StatusBadge({ status }: { status: AppointmentStatus }) {
   const styles: Record<AppointmentStatus, string> = {
@@ -105,6 +120,93 @@ export function MyAppointmentsClient({
   const [slotsNotice, setSlotsNotice] = useState<string | null>(null);
   const [rescheduling, setRescheduling] = useState(false);
   const [rescheduleError, setRescheduleError] = useState<string | null>(null);
+
+  // Review modal state
+  const [reviewTarget, setReviewTarget] = useState<ClientAppointmentItem | null>(null);
+  const [reviewRating, setReviewRating] = useState<number>(5);
+  const [reviewHoverRating, setReviewHoverRating] = useState<number | null>(null);
+  const [reviewComment, setReviewComment] = useState<string>("");
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+
+  const openReviewModal = (appt: ClientAppointmentItem) => {
+    setReviewTarget(appt);
+    setReviewRating(5);
+    setReviewHoverRating(null);
+    setReviewComment("");
+    setReviewError(null);
+  };
+
+  const closeReviewModal = useCallback(() => {
+    if (submittingReview) return;
+    setReviewTarget(null);
+    setReviewHoverRating(null);
+    setReviewError(null);
+  }, [submittingReview]);
+
+  useEffect(() => {
+    if (!reviewTarget) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        closeReviewModal();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [reviewTarget, closeReviewModal]);
+
+  const handleSubmitReview = async () => {
+    if (!reviewTarget || reviewRating < 1 || reviewRating > 5) return;
+    setSubmittingReview(true);
+    setReviewError(null);
+    setActionFeedback(null);
+
+    const trimmedComment = reviewComment.trim() || null;
+
+    try {
+      const res = await fetch(
+        `/api/appointments/${encodeURIComponent(reviewTarget.bookingCode)}/review`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            phone: reviewTarget.clientPhone,
+            rating: reviewRating,
+            comment: trimmedComment,
+          }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        setReviewError(data.error ?? "Não foi possível enviar sua avaliação. Tente novamente.");
+        return;
+      }
+
+      const savedReview = {
+        id: data.review?.id ?? `${reviewTarget.id}-review`,
+        rating: data.review?.rating ?? reviewRating,
+        comment: data.review?.comment !== undefined ? data.review.comment : trimmedComment,
+        createdAt: data.review?.createdAt ?? new Date().toISOString(),
+      };
+
+      setAppointments((prev) =>
+        prev.map((item) =>
+          item.bookingCode === reviewTarget.bookingCode
+            ? { ...item, review: savedReview }
+            : item
+        )
+      );
+
+      setReviewTarget(null);
+      setReviewHoverRating(null);
+      setReviewComment("");
+      setActionFeedback("Obrigado pela sua avaliação!");
+    } catch {
+      setReviewError("Erro de conexão ao enviar avaliação.");
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
 
   const upcomingDates = useMemo(() => {
     const todayStr = toShopDateString(new Date());
@@ -544,6 +646,50 @@ export function MyAppointmentsClient({
                     </div>
                   )}
 
+                  {appt.status === "COMPLETED" && (
+                    <div className="pt-1">
+                      {appt.review ? (
+                        <div className="rounded-xl border border-[#f2b632]/25 bg-[#f2b632]/[0.06] p-3.5 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div
+                              className="flex items-center gap-0.5"
+                              aria-label={`Nota ${appt.review.rating} de 5`}
+                            >
+                              {[1, 2, 3, 4, 5].map((star) => (
+                                <Star
+                                  key={star}
+                                  className={`h-4 w-4 ${
+                                    star <= appt.review!.rating
+                                      ? "fill-[#f2b632] text-[#f2b632]"
+                                      : "text-zinc-600"
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                              ))}
+                            </div>
+                            <span className="text-xs font-semibold text-[#f2b632]">
+                              Sua avaliação: {appt.review.rating}/5
+                            </span>
+                          </div>
+                          {appt.review.comment && (
+                            <p className="text-xs leading-relaxed text-zinc-400">
+                              “{appt.review.comment}”
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openReviewModal(appt)}
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#f2b632]/50 bg-[#f2b632]/15 px-4 text-xs font-semibold text-[#f2b632] transition hover:bg-[#f2b632]/25"
+                        >
+                          <Star className="h-4 w-4 fill-[#f2b632]" aria-hidden="true" />
+                          Avaliar Barbeiro
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   {isFutureConfirmed && (
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                       {appt.canCancelOnline ? (
@@ -756,6 +902,178 @@ export function MyAppointmentsClient({
                   </>
                 ) : (
                   "Confirmar Novo Horário"
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Avaliar Barbeiro */}
+      {reviewTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="review-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              closeReviewModal();
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+        >
+          <div className="mk-card-glass w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-[#f2b632]/30 p-5 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f2b632]">
+                  Avaliação do Atendimento
+                </p>
+                <h2 id="review-modal-title" className="mt-0.5 text-lg font-bold text-white">
+                  Avaliar {reviewTarget.barberName ?? "Barbeiro"}
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Fechar modal"
+                onClick={closeReviewModal}
+                disabled={submittingReview}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/10 hover:text-white disabled:opacity-50"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Appointment summary */}
+            <div className="rounded-xl border border-white/10 bg-black/60 p-3.5 space-y-1.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-zinc-300 tabular-nums">
+                <span className="text-zinc-400">Data:</span>
+                <span className="font-semibold text-white">
+                  {formatShopDateBR(reviewTarget.startAt)} às{" "}
+                  {formatShopTimeBR(reviewTarget.startAt)}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-zinc-300">
+                <span className="text-zinc-400">Profissional:</span>
+                <span className="font-medium text-zinc-200">
+                  {reviewTarget.barberName ?? "Barbeiro"}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-zinc-300">
+                <span className="text-zinc-400">Serviços:</span>
+                <span className="text-right font-medium text-zinc-200">
+                  {reviewTarget.services.map((s) => s.serviceName).join(", ")}
+                </span>
+              </div>
+            </div>
+
+            {/* Interactive 1-5 star selector */}
+            <div className="space-y-2 text-center">
+              <span className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                Sua nota
+              </span>
+              <div
+                className="flex items-center justify-center gap-1.5"
+                role="radiogroup"
+                aria-label="Nota de 1 a 5 estrelas"
+                onMouseLeave={() => setReviewHoverRating(null)}
+              >
+                {[1, 2, 3, 4, 5].map((star) => {
+                  const activeValue = reviewHoverRating ?? reviewRating;
+                  const isFilled = star <= activeValue;
+                  const isSelected = reviewRating === star;
+                  return (
+                    <button
+                      key={star}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      aria-label={RATING_LABELS[star]}
+                      disabled={submittingReview}
+                      onMouseEnter={() => setReviewHoverRating(star)}
+                      onFocus={() => setReviewHoverRating(star)}
+                      onBlur={() => setReviewHoverRating(null)}
+                      onClick={() => {
+                        setReviewRating(star);
+                        setReviewError(null);
+                      }}
+                      className={`inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl border transition ${
+                        isFilled
+                          ? "border-[#f2b632]/60 bg-[#f2b632]/15 text-[#f2b632] shadow-[0_0_16px_rgba(242,182,50,0.2)]"
+                          : "border-white/10 bg-black/60 text-zinc-500 hover:border-[#f2b632]/40 hover:text-zinc-300"
+                      } disabled:opacity-50`}
+                    >
+                      <Star
+                        className={`h-6 w-6 transition-transform ${
+                          isFilled ? "fill-[#f2b632] text-[#f2b632] scale-105" : ""
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs font-semibold text-[#f2b632]">
+                {RATING_LABELS[reviewHoverRating ?? reviewRating] ?? ""}
+              </p>
+            </div>
+
+            {/* Optional comment */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="review-comment-input"
+                  className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400"
+                >
+                  Comentário (opcional)
+                </label>
+                <span className="text-[11px] tabular-nums text-zinc-500">
+                  {reviewComment.length}/300
+                </span>
+              </div>
+              <textarea
+                id="review-comment-input"
+                rows={3}
+                maxLength={300}
+                disabled={submittingReview}
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                placeholder="Conte como foi o atendimento (opcional)..."
+                className="w-full resize-none rounded-xl border border-white/15 bg-black/80 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:border-[#f2b632]/60 focus:outline-none disabled:opacity-50"
+              />
+            </div>
+
+            {reviewError && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-3 text-xs text-red-200"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 text-[#EF4444]" aria-hidden="true" />
+                <span>{reviewError}</span>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={closeReviewModal}
+                disabled={submittingReview}
+                className="min-h-[46px] flex-1 rounded-full border border-white/15 bg-black/70 px-4 text-xs font-semibold uppercase tracking-wider text-zinc-300 transition hover:border-white/30 hover:text-white disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleSubmitReview}
+                disabled={submittingReview || reviewRating < 1 || reviewRating > 5}
+                className="mk-btn-gold min-h-[46px] flex-[1.4] inline-flex items-center justify-center gap-2 rounded-full px-4 text-xs font-bold uppercase tracking-wider disabled:opacity-50"
+              >
+                {submittingReview ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Enviando...
+                  </>
+                ) : (
+                  "Enviar Avaliação"
                 )}
               </button>
             </div>

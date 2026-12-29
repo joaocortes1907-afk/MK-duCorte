@@ -24,6 +24,8 @@ import {
   Gift,
   Award,
   User,
+  ShoppingBag,
+  Minus,
 } from "lucide-react";
 import {
   CANCEL_REASONS,
@@ -48,6 +50,13 @@ interface ServiceItem {
   name: string;
   priceCents: number;
   durationMin: number;
+}
+
+interface ProductOption {
+  id: string;
+  name: string;
+  priceCents: number;
+  stockQty: number | null;
 }
 
 interface LoyaltyReward {
@@ -101,6 +110,13 @@ interface AgendaAppointment {
     serviceName: string;
     priceCents: number;
     durationMin: number;
+  }>;
+  products?: Array<{
+    id: string;
+    productId?: string | null;
+    productName: string;
+    unitPriceCents: number;
+    quantity: number;
   }>;
 }
 
@@ -159,6 +175,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
   const [appointments, setAppointments] = useState<AgendaAppointment[]>([]);
   const [timeBlocks, setTimeBlocks] = useState<AgendaTimeBlock[]>([]);
   const [services, setServices] = useState<ServiceItem[]>([]);
+  const [products, setProducts] = useState<ProductOption[]>([]);
   const [rewards, setRewards] = useState<LoyaltyReward[]>([]);
   const [barbers, setBarbers] = useState<BarberOption[]>([]);
   const [currentBarber, setCurrentBarber] = useState<CurrentBarber | null>(null);
@@ -189,6 +206,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
 
   const [checkoutTarget, setCheckoutTarget] = useState<AgendaAppointment | null>(null);
   const [checkoutServiceIds, setCheckoutServiceIds] = useState<string[]>([]);
+  const [checkoutProducts, setCheckoutProducts] = useState<Record<string, number>>({});
   const [checkoutPayment, setCheckoutPayment] = useState<PaymentMethod>("PIX");
   const [checkoutDiscountMode, setCheckoutDiscountMode] = useState<"discount" | "final">("discount");
   const [checkoutDiscountInput, setCheckoutDiscountInput] = useState("");
@@ -198,6 +216,17 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
   const [cashReceivedInput, setCashReceivedInput] = useState("");
   const [checkoutSaving, setCheckoutSaving] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
+  // Standalone product sale modal
+  const [showProductSaleModal, setShowProductSaleModal] = useState(false);
+  const [saleProductId, setSaleProductId] = useState("");
+  const [saleQuantity, setSaleQuantity] = useState(1);
+  const [salePayment, setSalePayment] = useState<PaymentMethod>("PIX");
+  const [saleBarberId, setSaleBarberId] = useState("");
+  const [saleClientName, setSaleClientName] = useState("");
+  const [saleSaving, setSaleSaving] = useState(false);
+  const [saleError, setSaleError] = useState<string | null>(null);
+  const [saleSuccessMsg, setSaleSuccessMsg] = useState<string | null>(null);
 
   const [rescheduleTarget, setRescheduleTarget] = useState<AgendaAppointment | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState(initialDate);
@@ -236,6 +265,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
         setAppointments(data.appointments ?? []);
         setTimeBlocks(data.timeBlocks ?? []);
         setServices(data.services ?? []);
+        setProducts(data.products ?? []);
         setRewards(data.rewards ?? []);
         setBarbers(data.barbers ?? []);
         setCurrentBarber(data.currentBarber ?? null);
@@ -325,6 +355,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
     setCheckoutTarget(appt);
     const ids = appt.services.map((s) => s.serviceId).filter((id): id is string => Boolean(id));
     setCheckoutServiceIds(ids.length > 0 ? ids : services[0] ? [services[0].id] : []);
+    setCheckoutProducts({});
     setCheckoutPayment("PIX");
     setCheckoutDiscountMode("discount");
     setCheckoutDiscountInput("");
@@ -340,11 +371,16 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
     setCheckoutSaving(true);
     setCheckoutError(null);
     try {
+      const selectedProductsPayload = Object.entries(checkoutProducts)
+        .filter(([, qty]) => qty > 0)
+        .map(([productId, quantity]) => ({ productId, quantity }));
+
       const res = await fetch(`/api/admin/appointments/${checkoutTarget.id}/checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           serviceIds: checkoutServiceIds,
+          products: selectedProductsPayload,
           paymentMethod: checkoutPayment,
           discountCents: checkoutDiscountCents,
           discountNote:
@@ -365,6 +401,79 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
       setCheckoutError("Erro de conexão ao fechar comanda.");
     } finally {
       setCheckoutSaving(false);
+    }
+  };
+
+  const handleOpenProductSale = () => {
+    const firstAvailable =
+      products.find((p) => p.stockQty === null || p.stockQty > 0) ?? products[0];
+    setSaleProductId(firstAvailable?.id ?? "");
+    setSaleQuantity(1);
+    setSalePayment("PIX");
+    setSaleBarberId(
+      barberFilter !== "ALL"
+        ? barberFilter
+        : currentBarber?.id ?? barbers[0]?.id ?? ""
+    );
+    setSaleClientName("");
+    setSaleError(null);
+    setShowProductSaleModal(true);
+  };
+
+  const handleProductSaleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!saleProductId) {
+      setSaleError("Selecione um produto.");
+      return;
+    }
+    const chosenProduct = products.find((p) => p.id === saleProductId);
+    if (
+      chosenProduct &&
+      chosenProduct.stockQty !== null &&
+      saleQuantity > chosenProduct.stockQty
+    ) {
+      setSaleError(`Estoque insuficiente. Disponível: ${chosenProduct.stockQty} un.`);
+      return;
+    }
+
+    setSaleSaving(true);
+    setSaleError(null);
+    try {
+      const payload: Record<string, unknown> = {
+        productId: saleProductId,
+        quantity: saleQuantity,
+        paymentMethod: salePayment,
+      };
+      if (isOwner && saleBarberId) {
+        payload.barberId = saleBarberId;
+      }
+      if (saleClientName.trim()) {
+        payload.clientName = saleClientName.trim();
+      }
+
+      const res = await fetch("/api/admin/product-sales", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSaleError(data.error ?? "Erro ao registrar venda de produto.");
+        return;
+      }
+      setShowProductSaleModal(false);
+      setSaleSuccessMsg(
+        chosenProduct
+          ? `Venda registrada: ${saleQuantity}x ${chosenProduct.name} (${formatCurrencyBRL(
+              chosenProduct.priceCents * saleQuantity
+            )}).`
+          : "Venda de produto registrada com sucesso!"
+      );
+      loadAgenda();
+    } catch {
+      setSaleError("Erro de conexão ao registrar venda.");
+    } finally {
+      setSaleSaving(false);
     }
   };
 
@@ -493,9 +602,17 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
       ? appointments
       : appointments.filter((a) => a.status === statusFilter);
 
-  const checkoutSubtotalCents = services
+  const checkoutServicesSubtotalCents = services
     .filter((s) => checkoutServiceIds.includes(s.id))
     .reduce((acc, s) => acc + s.priceCents, 0);
+
+  const checkoutProductsSubtotalCents = products.reduce((acc, p) => {
+    const qty = checkoutProducts[p.id] ?? 0;
+    return acc + (qty > 0 ? p.priceCents * qty : 0);
+  }, 0);
+
+  const checkoutSubtotalCents =
+    checkoutServicesSubtotalCents + checkoutProductsSubtotalCents;
 
   let checkoutDiscountCents = 0;
   let checkoutTotalCents = checkoutSubtotalCents;
@@ -594,15 +711,7 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
     setCheckoutDiscountNote(`Resgate Fidelidade: ${reward.name}`);
   };
 
-  const handleToggleCheckoutService = (serviceId: string, checked: boolean) => {
-    const nextIds = checked
-      ? checkoutServiceIds.filter((id) => id !== serviceId)
-      : [...checkoutServiceIds, serviceId];
-    setCheckoutServiceIds(nextIds);
-    const nextSubtotal = services
-      .filter((s) => nextIds.includes(s.id))
-      .reduce((acc, s) => acc + s.priceCents, 0);
-
+  const syncCheckoutDiscountForSubtotal = (nextSubtotal: number) => {
     if (selectedRewardId) {
       const reward = rewards.find((r) => r.id === selectedRewardId);
       if (reward) {
@@ -630,6 +739,36 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
         setCheckoutDiscountInput("");
       }
     }
+  };
+
+  const handleToggleCheckoutService = (serviceId: string, checked: boolean) => {
+    const nextIds = checked
+      ? checkoutServiceIds.filter((id) => id !== serviceId)
+      : [...checkoutServiceIds, serviceId];
+    setCheckoutServiceIds(nextIds);
+    const nextServicesSubtotal = services
+      .filter((s) => nextIds.includes(s.id))
+      .reduce((acc, s) => acc + s.priceCents, 0);
+    syncCheckoutDiscountForSubtotal(nextServicesSubtotal + checkoutProductsSubtotalCents);
+  };
+
+  const handleCheckoutProductQtyChange = (product: ProductOption, delta: number) => {
+    const currentQty = checkoutProducts[product.id] ?? 0;
+    const maxQty = product.stockQty !== null ? product.stockQty : 99;
+    const nextQty = Math.max(0, Math.min(maxQty, currentQty + delta));
+    if (nextQty === currentQty) return;
+
+    const nextProductsMap = { ...checkoutProducts, [product.id]: nextQty };
+    if (nextQty === 0) {
+      delete nextProductsMap[product.id];
+    }
+    setCheckoutProducts(nextProductsMap);
+
+    const nextProductsSubtotal = products.reduce((acc, p) => {
+      const qty = nextProductsMap[p.id] ?? 0;
+      return acc + (qty > 0 ? p.priceCents * qty : 0);
+    }, 0);
+    syncCheckoutDiscountForSubtotal(checkoutServicesSubtotalCents + nextProductsSubtotal);
   };
 
   const activeRewards = rewards.filter((r) => r.isActive);
@@ -665,6 +804,14 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Novo Encaixe
+          </button>
+          <button
+            type="button"
+            onClick={handleOpenProductSale}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-[#f2b632]/50 bg-black/70 px-4 text-xs font-semibold uppercase tracking-wider text-zinc-100 transition hover:border-[#f2b632] hover:bg-[#f2b632]/15"
+          >
+            <ShoppingBag className="h-4 w-4 text-[#f2b632]" aria-hidden="true" />
+            + Venda Produto
           </button>
           <button
             type="button"
@@ -705,6 +852,24 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
           )}
         </div>
       </div>
+
+      {/* Standalone Product Sale Success Banner */}
+      {saleSuccessMsg && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#22C55E]/40 bg-[#22C55E]/10 px-4 py-3 text-xs text-green-200">
+          <div className="flex items-center gap-2">
+            <ShoppingBag className="h-4 w-4 shrink-0 text-[#22C55E]" aria-hidden="true" />
+            <span className="font-semibold">{saleSuccessMsg}</span>
+          </div>
+          <button
+            type="button"
+            aria-label="Fechar aviso"
+            onClick={() => setSaleSuccessMsg(null)}
+            className="flex h-7 w-7 items-center justify-center rounded-lg text-green-200/80 hover:bg-[#22C55E]/20 hover:text-white"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* Emergency Active Banner */}
       {isEmergencyClosed && (
@@ -920,6 +1085,17 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                     <p className="mt-1.5 text-xs text-zinc-200">
                       {appt.services.map((s) => s.serviceName).join(" + ")}
                     </p>
+                    {appt.products && appt.products.length > 0 && (
+                      <p className="mt-1 flex items-center gap-1.5 text-[11px] text-[#f2b632]/90">
+                        <ShoppingBag className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span>
+                          Produtos:{" "}
+                          {appt.products
+                            .map((p) => `${p.quantity}x ${p.productName}`)
+                            .join(" · ")}
+                        </span>
+                      </p>
+                    )}
                     {appt.clientNote && (
                       <div className="mt-1.5">
                         <span
@@ -1352,6 +1528,65 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
               </div>
             </div>
 
+            {products.length > 0 && (
+              <div>
+                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Produtos Vendidos (Opcional)
+                </p>
+                <div className="max-h-44 space-y-1.5 overflow-y-auto rounded-xl border border-[#242428] bg-[#18181B] p-2.5">
+                  {products.map((p) => {
+                    const qty = checkoutProducts[p.id] ?? 0;
+                    const outOfStock = p.stockQty !== null && p.stockQty <= 0;
+                    const atMax = p.stockQty !== null && qty >= p.stockQty;
+                    return (
+                      <div
+                        key={p.id}
+                        className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-[#111113]"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium text-zinc-200 truncate">{p.name}</p>
+                          <p className="text-[11px] text-zinc-400 tabular-nums">
+                            <span className="font-semibold text-[#f2b632]">
+                              {formatCurrencyBRL(p.priceCents)}
+                            </span>
+                            <span className="mx-1 text-zinc-600">·</span>
+                            {outOfStock
+                              ? "Sem estoque"
+                              : p.stockQty !== null
+                                ? `Estoque: ${p.stockQty} un.`
+                                : "Ilimitado"}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            disabled={qty <= 0}
+                            onClick={() => handleCheckoutProductQtyChange(p, -1)}
+                            aria-label={`Remover 1 ${p.name}`}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-[#111113] text-zinc-200 transition hover:border-[#f2b632] hover:text-[#f2b632] disabled:opacity-35"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="w-6 text-center text-xs font-bold text-white tabular-nums">
+                            {qty}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={outOfStock || atMax}
+                            onClick={() => handleCheckoutProductQtyChange(p, 1)}
+                            aria-label={`Adicionar 1 ${p.name}`}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-[#111113] text-zinc-200 transition hover:border-[#f2b632] hover:text-[#f2b632] disabled:opacity-35"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div>
               <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                 Método de Pagamento (Obrigatório)
@@ -1578,9 +1813,17 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
               <div className="flex items-center justify-between text-xs text-zinc-400">
                 <span>Subtotal dos serviços</span>
                 <span className="font-medium text-zinc-200">
-                  {formatCurrencyBRL(checkoutSubtotalCents)}
+                  {formatCurrencyBRL(checkoutServicesSubtotalCents)}
                 </span>
               </div>
+              {checkoutProductsSubtotalCents > 0 && (
+                <div className="flex items-center justify-between text-xs text-zinc-400">
+                  <span>Produtos vendidos</span>
+                  <span className="font-medium text-[#f2b632]">
+                    {formatCurrencyBRL(checkoutProductsSubtotalCents)}
+                  </span>
+                </div>
+              )}
               {checkoutDiscountCents > 0 && (
                 <div className="flex items-center justify-between text-xs text-[#22C55E]">
                   <span>Desconto aplicado</span>
@@ -1816,6 +2059,198 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
           </div>
         </div>
       )}
+
+      {/* MODAL: Venda Avulsa de Produto (Balcão) */}
+      {showProductSaleModal && (() => {
+        const selectedProd = products.find((p) => p.id === saleProductId) ?? null;
+        const maxSaleQty =
+          selectedProd && selectedProd.stockQty !== null
+            ? Math.min(20, selectedProd.stockQty)
+            : 20;
+        const liveTotalCents = selectedProd ? selectedProd.priceCents * saleQuantity : 0;
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          >
+            <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-lg font-bold text-white">Venda de Produto (Balcão)</h2>
+                  <p className="text-xs text-zinc-400">
+                    Registre uma venda avulsa sem vínculo a agendamento.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Fechar modal"
+                  onClick={() => setShowProductSaleModal(false)}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-[#18181B] hover:text-white"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {saleError && (
+                <div className="rounded-xl border border-[#EF4444]/40 bg-[#EF4444]/10 p-3 text-xs text-red-200">
+                  {saleError}
+                </div>
+              )}
+
+              {products.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[#242428] bg-[#18181B] p-6 text-center text-xs text-zinc-400">
+                  Nenhum produto ativo cadastrado. Cadastre produtos na aba Serviços &gt; Produtos.
+                </div>
+              ) : (
+                <form onSubmit={handleProductSaleSubmit} className="space-y-3.5">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                      Produto
+                    </label>
+                    <select
+                      required
+                      value={saleProductId}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setSaleProductId(nextId);
+                        const prod = products.find((p) => p.id === nextId);
+                        if (prod && prod.stockQty !== null && saleQuantity > prod.stockQty) {
+                          setSaleQuantity(Math.max(1, prod.stockQty));
+                        }
+                      }}
+                      className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white focus:border-[#f2b632] focus:outline-none"
+                    >
+                      {products.map((p) => (
+                        <option
+                          key={p.id}
+                          value={p.id}
+                          disabled={p.stockQty !== null && p.stockQty <= 0}
+                        >
+                          {p.name} — {formatCurrencyBRL(p.priceCents)}
+                          {p.stockQty !== null ? ` (Est: ${p.stockQty})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                        Quantidade
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={Math.max(1, maxSaleQty)}
+                        step={1}
+                        required
+                        value={saleQuantity}
+                        onChange={(e) => {
+                          const v = Number.parseInt(e.target.value, 10);
+                          if (!Number.isNaN(v)) {
+                            setSaleQuantity(Math.max(1, Math.min(Math.max(1, maxSaleQty), v)));
+                          }
+                        }}
+                        className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white tabular-nums focus:border-[#f2b632] focus:outline-none"
+                      />
+                    </div>
+
+                    {isOwner && barbers.length > 0 ? (
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                          Barbeiro
+                        </label>
+                        <select
+                          value={saleBarberId}
+                          onChange={(e) => setSaleBarberId(e.target.value)}
+                          className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white focus:border-[#f2b632] focus:outline-none"
+                        >
+                          {barbers.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.name}{!b.isActive ? " (Pausado)" : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : (
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                          Cliente (opcional)
+                        </label>
+                        <input
+                          type="text"
+                          value={saleClientName}
+                          onChange={(e) => setSaleClientName(e.target.value)}
+                          placeholder="Ex: João"
+                          className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white placeholder:text-zinc-500 focus:border-[#f2b632] focus:outline-none"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {isOwner && barbers.length > 0 && (
+                    <div>
+                      <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                        Nome do Cliente (opcional)
+                      </label>
+                      <input
+                        type="text"
+                        value={saleClientName}
+                        onChange={(e) => setSaleClientName(e.target.value)}
+                        placeholder="Ex: João"
+                        className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white placeholder:text-zinc-500 focus:border-[#f2b632] focus:outline-none"
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                      Método de Pagamento
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {PAYMENT_METHODS.map((method) => (
+                        <button
+                          key={method}
+                          type="button"
+                          onClick={() => setSalePayment(method)}
+                          className={`min-h-[42px] rounded-xl border px-3 text-xs font-bold transition ${
+                            salePayment === method
+                              ? "border-[#f2b632] bg-[#f2b632] text-black shadow-[0_0_16px_rgba(242,182,50,0.3)]"
+                              : "border-white/15 bg-black/75 text-zinc-200 hover:border-[#f2b632]/60 hover:text-white"
+                          }`}
+                        >
+                          {PAYMENT_METHOD_LABELS[method]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-xl border border-[#242428] bg-[#18181B] p-4 tabular-nums">
+                    <span className="text-sm font-semibold text-zinc-200">Total da Venda</span>
+                    <span className="text-xl font-extrabold text-[#22C55E]">
+                      {formatCurrencyBRL(liveTotalCents)}
+                    </span>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={
+                      saleSaving ||
+                      !selectedProd ||
+                      (selectedProd.stockQty !== null && selectedProd.stockQty <= 0)
+                    }
+                    className="mk-btn-gold w-full min-h-[46px] rounded-full text-xs font-bold uppercase tracking-wider disabled:opacity-50"
+                  >
+                    {saleSaving ? "Registrando..." : "Confirmar Venda"}
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* MODAL: Fechar Barbearia por Imprevisto */}
       {isOwner && showEmergencyModal && (

@@ -45,6 +45,7 @@ async function main() {
     update: {
       name: "Mikael",
       commissionPct: 100,
+      productCommissionPct: 100,
       sortOrder: 1,
     },
     create: {
@@ -53,6 +54,7 @@ async function main() {
       passwordHash,
       role: "ADMIN",
       commissionPct: 100,
+      productCommissionPct: 100,
       sortOrder: 1,
       isActive: true,
     },
@@ -74,6 +76,7 @@ async function main() {
         passwordHash,
         role: "BARBER",
         commissionPct: 50,
+        productCommissionPct: 50,
         sortOrder: member.sortOrder,
         isActive: true,
       },
@@ -334,6 +337,46 @@ async function main() {
           discountCents: 4000,
           isActive: true,
           sortOrder: 2,
+        },
+      ],
+    });
+  }
+
+  const existingProductsCount = await prisma.product.count();
+  if (existingProductsCount === 0) {
+    await prisma.product.createMany({
+      data: [
+        {
+          name: "Pomada Modeladora Matte",
+          description: "Fixação forte com efeito seco natural.",
+          priceCents: 4500,
+          stockQty: 15,
+          isActive: true,
+          sortOrder: 1,
+        },
+        {
+          name: "Óleo para Barba",
+          description: "Hidratação e maciez para barba alinhada.",
+          priceCents: 4000,
+          stockQty: 12,
+          isActive: true,
+          sortOrder: 2,
+        },
+        {
+          name: "Balm Hidratante Pós-Barba",
+          description: "Acalma a pele e controla fios rebeldes.",
+          priceCents: 3500,
+          stockQty: 10,
+          isActive: true,
+          sortOrder: 3,
+        },
+        {
+          name: "Shampoo 3 em 1",
+          description: "Limpeza prática para cabelo, barba e rosto.",
+          priceCents: 3800,
+          stockQty: 10,
+          isActive: true,
+          sortOrder: 4,
         },
       ],
     });

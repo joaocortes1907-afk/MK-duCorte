@@ -33,45 +33,51 @@ export async function GET(request: NextRequest) {
         ? getShopWeekBounds(dateStr)
         : { ...getShopDayBounds(dateStr), startDateStr: dateStr, endDateStr: dateStr };
 
-    const [appointments, timeBlocks, settings, services, rewards, barbers] = await Promise.all([
-      prisma.appointment.findMany({
-        where: {
-          ...(filterBarberId ? { barberId: filterBarberId } : {}),
-          startAt: { lt: bounds.end },
-          endAt: { gt: bounds.start },
-        },
-        include: {
-          services: true,
-          barber: { select: { id: true, name: true } },
-        },
-        orderBy: { startAt: "asc" },
-      }),
-      prisma.timeBlock.findMany({
-        where: {
-          ...(filterBarberId ? { barberId: filterBarberId } : {}),
-          startAt: { lt: bounds.end },
-          endAt: { gt: bounds.start },
-        },
-        include: {
-          barber: { select: { id: true, name: true } },
-        },
-        orderBy: { startAt: "asc" },
-      }),
-      prisma.shopSettings.findUnique({ where: { id: "default" } }),
-      prisma.service.findMany({
-        where: { isActive: true },
-        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      }),
-      prisma.loyaltyReward.findMany({
-        where: { isActive: true },
-        orderBy: [{ sortOrder: "asc" }, { pointsCost: "asc" }],
-      }),
-      prisma.barber.findMany({
-        where: { isActive: true },
-        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-        select: { id: true, name: true, role: true, isActive: true },
-      }),
-    ]);
+    const [appointments, timeBlocks, settings, services, products, rewards, barbers] =
+      await Promise.all([
+        prisma.appointment.findMany({
+          where: {
+            ...(filterBarberId ? { barberId: filterBarberId } : {}),
+            startAt: { lt: bounds.end },
+            endAt: { gt: bounds.start },
+          },
+          include: {
+            services: true,
+            products: true,
+            barber: { select: { id: true, name: true } },
+          },
+          orderBy: { startAt: "asc" },
+        }),
+        prisma.timeBlock.findMany({
+          where: {
+            ...(filterBarberId ? { barberId: filterBarberId } : {}),
+            startAt: { lt: bounds.end },
+            endAt: { gt: bounds.start },
+          },
+          include: {
+            barber: { select: { id: true, name: true } },
+          },
+          orderBy: { startAt: "asc" },
+        }),
+        prisma.shopSettings.findUnique({ where: { id: "default" } }),
+        prisma.service.findMany({
+          where: { isActive: true },
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        }),
+        prisma.product.findMany({
+          where: { isActive: true },
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        }),
+        prisma.loyaltyReward.findMany({
+          where: { isActive: true },
+          orderBy: [{ sortOrder: "asc" }, { pointsCost: "asc" }],
+        }),
+        prisma.barber.findMany({
+          where: { isActive: true },
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+          select: { id: true, name: true, role: true, isActive: true },
+        }),
+      ]);
 
     const uniquePhones = Array.from(new Set(appointments.map((a) => a.clientPhone)));
     const uniqueClientIds = Array.from(
@@ -158,6 +164,7 @@ export async function GET(request: NextRequest) {
       appointments: enrichedAppointments,
       timeBlocks: enrichedTimeBlocks,
       services,
+      products,
       rewards,
       barbers,
       currentBarber: {

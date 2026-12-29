@@ -25,6 +25,9 @@ interface BarberMember {
   email: string;
   role: BarberRole;
   commissionPct: number;
+  productCommissionPct: number;
+  avgRating?: number | null;
+  reviewCount?: number;
   sortOrder: number;
   isActive: boolean;
   _count: {
@@ -48,6 +51,7 @@ export function TeamClient() {
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<BarberRole>("BARBER");
   const [commissionPct, setCommissionPct] = useState("50");
+  const [productCommissionPct, setProductCommissionPct] = useState("50");
   const [isActive, setIsActive] = useState(true);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -86,6 +90,7 @@ export function TeamClient() {
     setPassword("");
     setRole("BARBER");
     setCommissionPct("50");
+    setProductCommissionPct("50");
     setIsActive(true);
     setFormError(null);
     setShowModal(true);
@@ -98,6 +103,7 @@ export function TeamClient() {
     setPassword("");
     setRole(barber.role);
     setCommissionPct(String(barber.commissionPct));
+    setProductCommissionPct(String(barber.productCommissionPct ?? 50));
     setIsActive(barber.isActive);
     setFormError(null);
     setShowModal(true);
@@ -133,6 +139,7 @@ export function TeamClient() {
     const trimmedEmail = email.trim().toLowerCase();
     const trimmedPassword = password.trim();
     const parsedCommission = Number(commissionPct);
+    const parsedProductCommission = Number(productCommissionPct);
 
     if (trimmedName.length < 2) {
       setFormError("Informe o nome completo do barbeiro (mínimo 2 caracteres).");
@@ -151,7 +158,15 @@ export function TeamClient() {
       return;
     }
     if (!Number.isFinite(parsedCommission) || parsedCommission < 0 || parsedCommission > 100) {
-      setFormError("A comissão deve ser um número entre 0% e 100%.");
+      setFormError("A comissão de serviços deve ser um número entre 0% e 100%.");
+      return;
+    }
+    if (
+      !Number.isFinite(parsedProductCommission) ||
+      parsedProductCommission < 0 ||
+      parsedProductCommission > 100
+    ) {
+      setFormError("A comissão de produtos deve ser um número entre 0% e 100%.");
       return;
     }
 
@@ -167,6 +182,7 @@ export function TeamClient() {
         email: trimmedEmail,
         role,
         commissionPct: Math.round(parsedCommission),
+        productCommissionPct: Math.round(parsedProductCommission),
         isActive,
       };
       if (!editingBarber || trimmedPassword.length > 0) {
@@ -305,6 +321,15 @@ export function TeamClient() {
                       <Mail className="h-3.5 w-3.5 shrink-0 text-zinc-500" aria-hidden="true" />
                       <span className="truncate">{barber.email}</span>
                     </p>
+                    <div className="pt-0.5">
+                      {barber.reviewCount && barber.reviewCount > 0 && barber.avgRating != null ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#f2b632]/40 bg-[#f2b632]/15 px-2.5 py-0.5 text-[11px] font-bold text-[#f2b632] tabular-nums">
+                          ★ {barber.avgRating.toFixed(1)} ({barber.reviewCount} aval.)
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-zinc-500">Sem avaliações ainda</span>
+                      )}
+                    </div>
                   </div>
 
                   <span
@@ -324,8 +349,8 @@ export function TeamClient() {
                       <Percent className="h-3 w-3 text-[#f2b632]" aria-hidden="true" />
                       Comissão
                     </p>
-                    <p className="mt-0.5 text-base font-extrabold text-[#f2b632] tabular-nums">
-                      {barber.commissionPct}%
+                    <p className="mt-0.5 text-sm font-extrabold text-[#f2b632] tabular-nums">
+                      {barber.commissionPct}% serv. · {barber.productCommissionPct ?? 50}% prod.
                     </p>
                   </div>
                   <div className="rounded-xl border border-[#242428] bg-[#18181B]/80 px-3.5 py-2.5">
@@ -447,24 +472,24 @@ export function TeamClient() {
                 />
               </div>
 
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Perfil
+                </label>
+                <select
+                  value={role}
+                  onChange={(e) => setRole(e.target.value as BarberRole)}
+                  className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white focus:border-[#f2b632] focus:outline-none"
+                >
+                  <option value="BARBER">Barbeiro</option>
+                  <option value="ADMIN">Dono (Admin)</option>
+                </select>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                    Perfil
-                  </label>
-                  <select
-                    value={role}
-                    onChange={(e) => setRole(e.target.value as BarberRole)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white focus:border-[#f2b632] focus:outline-none"
-                  >
-                    <option value="BARBER">Barbeiro</option>
-                    <option value="ADMIN">Dono (Admin)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                    Comissão (%)
+                    Comissão Serviços (%)
                   </label>
                   <input
                     type="number"
@@ -474,6 +499,22 @@ export function TeamClient() {
                     required
                     value={commissionPct}
                     onChange={(e) => setCommissionPct(e.target.value)}
+                    className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white tabular-nums focus:border-[#f2b632] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Comissão Produtos (%)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={1}
+                    required
+                    value={productCommissionPct}
+                    onChange={(e) => setProductCommissionPct(e.target.value)}
                     className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white tabular-nums focus:border-[#f2b632] focus:outline-none"
                   />
                 </div>

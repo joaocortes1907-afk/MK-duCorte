@@ -23,6 +23,7 @@ import {
   User,
   MoreVertical,
   X,
+  Star,
 } from "lucide-react";
 import { DAY_NAMES_PT, DAY_SHORT_PT } from "@/domain/types";
 import { maskBrPhoneInput, formatBrPhone } from "@/domain/phone";
@@ -72,6 +73,17 @@ export interface PublicBarber {
   id: string;
   name: string;
   role: string;
+  avgRating?: number | null;
+  reviewCount?: number;
+}
+
+export interface PublicReviewItem {
+  id: string;
+  rating: number;
+  comment: string | null;
+  clientName: string;
+  barberName: string;
+  createdAt: string;
 }
 
 interface SlotItem {
@@ -98,6 +110,7 @@ interface BookingClientProps {
   businessHours: PublicBusinessHour[];
   services: PublicService[];
   barbers?: PublicBarber[];
+  recentReviews?: PublicReviewItem[];
   todayDateStr: string;
   initialClient?: { name: string; phone: string } | null;
 }
@@ -217,6 +230,7 @@ export function BookingClient({
   businessHours,
   services,
   barbers = [],
+  recentReviews = [],
   todayDateStr,
   initialClient = null,
 }: BookingClientProps) {
@@ -1000,6 +1014,14 @@ export function BookingClient({
                                   Dono
                                 </span>
                               )}
+                              {barber.avgRating != null && (barber.reviewCount ?? 0) > 0 && (
+                                <span
+                                  className="inline-flex items-center gap-0.5 rounded-full bg-black/15 px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums text-black"
+                                  title={`${barber.avgRating.toFixed(1)} (${barber.reviewCount} ${barber.reviewCount === 1 ? "avaliação" : "avaliações"})`}
+                                >
+                                  ★ {barber.avgRating.toFixed(1)}
+                                </span>
+                              )}
                             </button>
                           );
                         })}
@@ -1183,6 +1205,60 @@ export function BookingClient({
             </Link>
           </Reveal>
         </section>
+
+        {/* Avaliações de Clientes */}
+        {recentReviews.length > 0 && (
+          <section id="avaliacoes" className="mk-section">
+            <Reveal>
+              <p className="mk-eyebrow">Avaliações de Clientes</p>
+              <h2>
+                Quem passa <em>na cadeira</em>
+              </h2>
+            </Reveal>
+            <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {recentReviews.slice(0, 6).map((review, idx) => (
+                <Reveal key={review.id} delay={(idx % 3) * 80}>
+                  <article className="flex h-full flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-[#f2b632]/40">
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div
+                          className="flex items-center gap-0.5"
+                          aria-label={`Nota ${review.rating} de 5`}
+                        >
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <Star
+                              key={star}
+                              className={`h-4 w-4 ${
+                                star <= review.rating
+                                  ? "fill-[#f2b632] text-[#f2b632]"
+                                  : "text-zinc-600"
+                              }`}
+                              aria-hidden="true"
+                            />
+                          ))}
+                        </div>
+                        <span className="rounded-full border border-[#f2b632]/30 bg-[#f2b632]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#f2b632]">
+                          {review.barberName}
+                        </span>
+                      </div>
+                      {review.comment && (
+                        <p className="text-sm leading-relaxed text-zinc-200">
+                          “{review.comment}”
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs">
+                      <span className="font-semibold text-white">{review.clientName}</span>
+                      <span className="tabular-nums text-zinc-500">
+                        {formatShopDateBR(review.createdAt)}
+                      </span>
+                    </div>
+                  </article>
+                </Reveal>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Localização */}
         <section id="local" className="mk-section mk-local">

@@ -3,19 +3,30 @@ import { prisma } from "@/lib/prisma";
 
 export async function GET() {
   try {
-    const [settings, businessHours, services, barbers] = await Promise.all([
-      prisma.shopSettings.findUnique({ where: { id: "default" } }),
-      prisma.businessHours.findMany({ orderBy: { dayOfWeek: "asc" } }),
-      prisma.service.findMany({
-        where: { isActive: true },
-        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      }),
-      prisma.barber.findMany({
-        where: { isActive: true },
-        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-        select: { id: true, name: true, role: true },
-      }),
-    ]);
+    const [settings, businessHours, services, barbers, reviewStats, rawRecentReviews] =
+      await Promise.all([
+        prisma.shopSettings.findUnique({ where: { id: "default" } }),
+        prisma.businessHours.findMany({ orderBy: { dayOfWeek: "asc" } }),
+        prisma.service.findMany({
+          where: { isActive: true },
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        }),
+        prisma.barber.findMany({
+          where: { isActive: true },
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+          select: { id: true, name: true, role: true },
+        }),
+        prisma.barberReview.groupBy({
+          by: ["barberId"],
+          _avg: { rating: true },
+          _count: { _all: true },
+        }),
+        prisma.barberReview.findMany({
+          orderBy: { createdAt: "desc" },
+          take: 6,
+          include: { barber: { select: { name: true } } },
+        }),
+      ]);
 
     if (!settings) {
       return NextResponse.json(
@@ -23,6 +34,32 @@ export async function GET() {
         { status: 500 }
       );
     }
+
+    const reviewByBarber = new Map<string, { avgRating: number | null; reviewCount: number }>();
+    for (const stat of reviewStats) {
+      reviewByBarber.set(stat.barberId, {
+        avgRating: stat._avg.rating !== null ? Math.round(stat._avg.rating * 10) / 10 : null,
+        reviewCount: stat._count._all,
+      });
+    }
+
+    const barbersWithReviews = barbers.map((b) => {
+      const stats = reviewByBarber.get(b.id);
+      return {
+        ...b,
+        avgRating: stats?.avgRating ?? null,
+        reviewCount: stats?.reviewCount ?? 0,
+      };
+    });
+
+    const recentReviews = rawRecentReviews.map((r) => ({
+      id: r.id,
+      rating: r.rating,
+      comment: r.comment,
+      clientName: r.clientName,
+      barberName: r.barber?.name ?? "Barbeiro",
+      createdAt: r.createdAt.toISOString(),
+    }));
 
     return NextResponse.json({
       shop: {
@@ -32,7 +69,8 @@ export async function GET() {
       },
       businessHours,
       services,
-      barbers,
+      barbers: barbersWithReviews,
+      recentReviews,
     });
   } catch (error) {
     console.error("GET /api/shop error:", error);

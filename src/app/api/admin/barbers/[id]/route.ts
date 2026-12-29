@@ -10,6 +10,7 @@ const barberPublicSelect = {
   email: true,
   role: true,
   commissionPct: true,
+  productCommissionPct: true,
   sortOrder: true,
   isActive: true,
   createdAt: true,
@@ -45,7 +46,16 @@ export async function PATCH(
       return NextResponse.json({ error: "Barbeiro não encontrado." }, { status: 404 });
     }
 
-    const { name, email, password, role, commissionPct, isActive, sortOrder } = parsed.data;
+    const {
+      name,
+      email,
+      password,
+      role,
+      commissionPct,
+      productCommissionPct,
+      isActive,
+      sortOrder,
+    } = parsed.data;
 
     const isRemovingAdminPrivileges =
       existing.role === "ADMIN" &&
@@ -87,6 +97,7 @@ export async function PATCH(
         ...(passwordHash !== undefined ? { passwordHash } : {}),
         ...(role !== undefined ? { role } : {}),
         ...(commissionPct !== undefined ? { commissionPct } : {}),
+        ...(productCommissionPct !== undefined ? { productCommissionPct } : {}),
         ...(isActive !== undefined ? { isActive } : {}),
         ...(sortOrder !== undefined ? { sortOrder } : {}),
       },

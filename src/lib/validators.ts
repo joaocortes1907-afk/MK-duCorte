@@ -68,6 +68,15 @@ export const walkInAppointmentSchema = z.object({
 
 export const checkoutSchema = z.object({
   serviceIds: z.array(z.string().min(1)).min(1, "Mantenha pelo menos um serviço na comanda."),
+  products: z
+    .array(
+      z.object({
+        productId: z.string().min(1),
+        quantity: z.number().int().min(1).max(50),
+      })
+    )
+    .optional()
+    .default([]),
   paymentMethod: z.enum(PAYMENT_METHODS, {
     errorMap: () => ({ message: "Selecione o método de pagamento." }),
   }),
@@ -155,6 +164,7 @@ export const barberCreateSchema = z.object({
   password: z.string().min(6, "A senha deve ter pelo menos 6 caracteres.").max(100),
   role: z.enum(["ADMIN", "BARBER"]).optional().default("BARBER"),
   commissionPct: z.number().int().min(0).max(100).optional().default(50),
+  productCommissionPct: z.number().int().min(0).max(100).optional().default(50),
   isActive: z.boolean().optional().default(true),
 });
 
@@ -164,6 +174,32 @@ export const barberUpdateSchema = z.object({
   password: z.string().min(6, "A senha deve ter pelo menos 6 caracteres.").max(100).optional(),
   role: z.enum(["ADMIN", "BARBER"]).optional(),
   commissionPct: z.number().int().min(0).max(100).optional(),
+  productCommissionPct: z.number().int().min(0).max(100).optional(),
   isActive: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(99).optional(),
+});
+
+export const productUpsertSchema = z.object({
+  name: z.string().trim().min(2, "Informe o nome do produto.").max(80),
+  description: z.string().trim().max(200).optional().nullable(),
+  priceCents: z.number().int().min(100, "Valor mínimo R$ 1,00."),
+  stockQty: z.number().int().min(0, "Estoque não pode ser negativo.").max(9999).optional().nullable(),
+  isActive: z.boolean().optional(),
+  sortOrder: z.number().int().optional(),
+});
+
+export const productSaleCreateSchema = z.object({
+  productId: z.string().min(1, "Selecione um produto."),
+  quantity: z.number().int().min(1, "Quantidade mínima 1.").max(50).default(1),
+  paymentMethod: z.enum(PAYMENT_METHODS, {
+    errorMap: () => ({ message: "Selecione o método de pagamento." }),
+  }),
+  barberId: z.string().min(1).optional().nullable(),
+  clientName: z.string().trim().max(80).optional().nullable(),
+});
+
+export const barberReviewCreateSchema = z.object({
+  phone: brPhoneSchema.optional(),
+  rating: z.number().int().min(1, "Nota mínima é 1 estrela.").max(5, "Nota máxima é 5 estrelas."),
+  comment: z.string().trim().max(300, "Comentário pode ter no máximo 300 caracteres.").optional().nullable(),
 });

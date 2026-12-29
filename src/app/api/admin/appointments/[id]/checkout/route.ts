@@ -85,7 +85,36 @@ export async function POST(
       );
     }
 
-    const subtotalCents = selectedServices.reduce((acc, s) => acc + s.priceCents, 0);
+    const productQtyMap = new Map<string, number>();
+    for (const item of parsed.data.products) {
+      productQtyMap.set(item.productId, (productQtyMap.get(item.productId) ?? 0) + item.quantity);
+    }
+    const uniqueProductIds = Array.from(productQtyMap.keys());
+    const selectedProducts =
+      uniqueProductIds.length > 0
+        ? await prisma.product.findMany({
+            where: { id: { in: uniqueProductIds } },
+          })
+        : [];
+
+    if (selectedProducts.length !== uniqueProductIds.length) {
+      return NextResponse.json(
+        { error: "Um ou mais produtos informados não existem." },
+        { status: 400 }
+      );
+    }
+
+    const productItems = selectedProducts.map((product) => ({
+      product,
+      quantity: productQtyMap.get(product.id) ?? 1,
+    }));
+
+    const servicesSubtotalCents = selectedServices.reduce((acc, s) => acc + s.priceCents, 0);
+    const productsSubtotalCents = productItems.reduce(
+      (acc, item) => acc + item.product.priceCents * item.quantity,
+      0
+    );
+    const subtotalCents = servicesSubtotalCents + productsSubtotalCents;
     const totalDurationMin = selectedServices.reduce((acc, s) => acc + s.durationMin, 0);
 
     let reward: {
@@ -222,7 +251,25 @@ export async function POST(
         });
       }
 
+      if (!wasCompleted && productItems.length > 0) {
+        for (const item of productItems) {
+          if (item.product.stockQty !== null) {
+            const decremented = await tx.product.updateMany({
+              where: { id: item.product.id, stockQty: { gte: item.quantity } },
+              data: { stockQty: { decrement: item.quantity } },
+            });
+            if (decremented.count !== 1) {
+              throw new CheckoutRedemptionError(
+                `Estoque insuficiente para ${item.product.name}.`,
+                400
+              );
+            }
+          }
+        }
+      }
+
       await tx.appointmentService.deleteMany({ where: { appointmentId: id } });
+      await tx.appointmentProduct.deleteMany({ where: { appointmentId: id } });
 
       const appt = await tx.appointment.update({
         where: { id },
@@ -243,8 +290,16 @@ export async function POST(
               durationMin: s.durationMin,
             })),
           },
+          products: {
+            create: productItems.map((item) => ({
+              productId: item.product.id,
+              productName: item.product.name,
+              unitPriceCents: item.product.priceCents,
+              quantity: item.quantity,
+            })),
+          },
         },
-        include: { services: true },
+        include: { services: true, products: true },
       });
 
       // Award loyalty points (1 point per R$ 1,00) on remaining paid total if not already awarded

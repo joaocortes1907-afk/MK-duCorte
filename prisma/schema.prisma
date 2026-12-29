@@ -24,18 +24,21 @@ model ShopSettings {
 }
 
 model Barber {
-  id            String        @id @default(cuid())
-  name          String
-  email         String        @unique
-  passwordHash  String
-  role          String        @default("ADMIN")
-  commissionPct Int           @default(50)
-  sortOrder     Int           @default(0)
-  isActive      Boolean       @default(true)
-  appointments  Appointment[]
-  timeBlocks    TimeBlock[]
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id                   String        @id @default(cuid())
+  name                 String
+  email                String        @unique
+  passwordHash         String
+  role                 String        @default("ADMIN")
+  commissionPct        Int           @default(50)
+  productCommissionPct Int           @default(50)
+  sortOrder            Int           @default(0)
+  isActive             Boolean       @default(true)
+  appointments         Appointment[]
+  timeBlocks           TimeBlock[]
+  productSales         ProductSale[]
+  reviews              BarberReview[]
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
 }
 
 model BusinessHours {
@@ -109,6 +112,8 @@ model Appointment {
   cancelNotes      String?
   source           String               @default("ONLINE")
   services         AppointmentService[]
+  products         AppointmentProduct[]
+  review           BarberReview?
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
 
@@ -169,4 +174,64 @@ model CustomerNote {
   phone     String   @id
   notes     String
   updatedAt DateTime @updatedAt
+}
+
+model Product {
+  id                  String               @id @default(cuid())
+  name                String
+  description         String?
+  priceCents          Int
+  stockQty            Int?
+  isActive            Boolean              @default(true)
+  sortOrder           Int                  @default(0)
+  appointmentProducts AppointmentProduct[]
+  standaloneSales     ProductSale[]
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+}
+
+model AppointmentProduct {
+  id             String      @id @default(cuid())
+  appointmentId  String
+  appointment    Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  productId      String?
+  product        Product?    @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName    String
+  unitPriceCents Int
+  quantity       Int         @default(1)
+}
+
+model ProductSale {
+  id             String   @id @default(cuid())
+  barberId       String
+  barber         Barber   @relation(fields: [barberId], references: [id])
+  productId      String?
+  product        Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName    String
+  unitPriceCents Int
+  quantity       Int      @default(1)
+  totalCents     Int
+  paymentMethod  String
+  clientName     String?
+  soldAt         DateTime @default(now())
+  createdAt      DateTime @default(now())
+
+  @@index([barberId])
+  @@index([soldAt])
+}
+
+model BarberReview {
+  id            String      @id @default(cuid())
+  appointmentId String      @unique
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  barberId      String
+  barber        Barber      @relation(fields: [barberId], references: [id])
+  clientId      String?
+  clientName    String
+  rating        Int
+  comment       String?
+  createdAt     DateTime    @default(now())
+
+  @@index([barberId])
+  @@index([createdAt])
 }

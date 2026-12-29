@@ -19,6 +19,7 @@ export async function GET() {
     include: {
       services: true,
       barber: { select: { id: true, name: true } },
+      review: { select: { id: true, rating: true, comment: true, createdAt: true } },
     },
     orderBy: { startAt: "desc" },
   });

@@ -42,27 +42,44 @@ interface FinanceResponse {
   date: string;
   rangeLabel: string;
   currentRole?: "ADMIN" | "BARBER";
+  serviceRevenueCents?: number;
+  productRevenueCents?: number;
+  productSalesCount?: number;
   barbers?: Array<{
     id: string;
     name: string;
     role: "ADMIN" | "BARBER";
     commissionPct: number;
+    productCommissionPct?: number;
   }>;
   barberBreakdown?: Array<{
     barberId: string;
     barberName: string;
     role: "ADMIN" | "BARBER";
     commissionPct: number;
+    productCommissionPct?: number;
     completedCount: number;
+    serviceRevenueCents?: number;
+    productRevenueCents?: number;
     revenueCents: number;
+    serviceCommissionCents?: number;
+    productCommissionCents?: number;
     commissionCents: number;
   }>;
   myCommission?: {
     commissionPct: number;
+    productCommissionPct?: number;
+    serviceRevenueCents?: number;
+    productRevenueCents?: number;
+    serviceCommissionCents?: number;
+    productCommissionCents?: number;
     commissionCents: number;
   };
   kpis: {
     grossRevenueCents: number;
+    serviceRevenueCents?: number;
+    productRevenueCents?: number;
+    productSalesCount?: number;
     expensesCents: number;
     netProfitCents: number;
     completedCount: number;
@@ -205,6 +222,17 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
   const isBarber = data?.currentRole === "BARBER";
   const isOwner = data?.currentRole === "ADMIN";
   const barberBreakdown = data?.barberBreakdown ?? [];
+  const productRevenueCents =
+    data?.productRevenueCents ?? data?.kpis.productRevenueCents ?? 0;
+  const serviceRevenueCents =
+    data?.serviceRevenueCents ??
+    data?.kpis.serviceRevenueCents ??
+    Math.max(0, (data?.kpis.grossRevenueCents ?? 0) - productRevenueCents);
+  const myComm = data?.myCommission;
+  const myServiceCommPct = myComm?.commissionPct ?? 0;
+  const myProductCommPct = myComm?.productCommissionPct ?? 50;
+  const myServiceCommCents = myComm?.serviceCommissionCents ?? myComm?.commissionCents ?? 0;
+  const myProductCommCents = myComm?.productCommissionCents ?? 0;
 
   return (
     <div className="space-y-6">
@@ -319,13 +347,14 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="mk-card-glass rounded-2xl border border-[#22C55E]/30 p-4 space-y-1.5">
                 <div className="flex items-center justify-between text-xs text-zinc-300">
-                  <span>
-                    Minha Comissão ({data.myCommission?.commissionPct ?? 0}%)
-                  </span>
+                  <span>Minha Comissão Total</span>
                   <Wallet className="h-4 w-4 text-[#22C55E]" aria-hidden="true" />
                 </div>
                 <p className="text-xl font-extrabold text-[#22C55E] tabular-nums">
-                  {formatCurrencyBRL(data.myCommission?.commissionCents ?? 0)}
+                  {formatCurrencyBRL(myComm?.commissionCents ?? 0)}
+                </p>
+                <p className="text-[11px] text-zinc-400 tabular-nums">
+                  Serviços ({myServiceCommPct}%): {formatCurrencyBRL(myServiceCommCents)} · Produtos ({myProductCommPct}%): {formatCurrencyBRL(myProductCommCents)}
                 </p>
               </div>
 
@@ -337,6 +366,11 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
                 <p className="text-xl font-extrabold text-[#f2b632] tabular-nums">
                   {formatCurrencyBRL(data.kpis.grossRevenueCents)}
                 </p>
+                {productRevenueCents > 0 && (
+                  <p className="text-[11px] text-zinc-400 tabular-nums">
+                    Serviços: {formatCurrencyBRL(serviceRevenueCents)} · Produtos: {formatCurrencyBRL(productRevenueCents)}
+                  </p>
+                )}
               </div>
 
               <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
@@ -383,6 +417,11 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
                 <p className="text-xl font-extrabold text-[#f2b632] tabular-nums">
                   {formatCurrencyBRL(data.kpis.grossRevenueCents)}
                 </p>
+                {productRevenueCents > 0 && (
+                  <p className="text-[11px] text-zinc-400 tabular-nums">
+                    Serviços: {formatCurrencyBRL(serviceRevenueCents)} · Produtos: {formatCurrencyBRL(productRevenueCents)}
+                  </p>
+                )}
               </div>
 
               <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
@@ -508,19 +547,25 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[540px] text-left text-sm">
+                <table className="w-full min-w-[680px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-[#242428] text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
                       <th className="pb-2.5 pr-4">Barbeiro</th>
-                      <th className="pb-2.5 px-3 text-right">Atendimentos</th>
-                      <th className="pb-2.5 px-3 text-right">Faturamento Bruto</th>
-                      <th className="pb-2.5 px-3 text-right">% Comissão</th>
-                      <th className="pb-2.5 pl-3 text-right">Valor de Repasse</th>
+                      <th className="pb-2.5 px-3 text-right">Atend.</th>
+                      <th className="pb-2.5 px-3 text-right">Serviços</th>
+                      <th className="pb-2.5 px-3 text-right">Produtos</th>
+                      <th className="pb-2.5 px-3 text-right">Comissões (% Serv. / % Prod.)</th>
+                      <th className="pb-2.5 pl-3 text-right">Repasse Total</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#242428]">
                     {barberBreakdown.map((row) => {
                       const rowIsAdmin = row.role === "ADMIN";
+                      const rowProdRev = row.productRevenueCents ?? 0;
+                      const rowServRev = row.serviceRevenueCents ?? Math.max(0, row.revenueCents - rowProdRev);
+                      const rowProdPct = row.productCommissionPct ?? 50;
+                      const rowProdComm = row.productCommissionCents ?? 0;
+                      const rowServComm = row.serviceCommissionCents ?? Math.max(0, row.commissionCents - rowProdComm);
                       return (
                         <tr key={row.barberId} className="hover:bg-white/[0.02]">
                           <td className="py-3 pr-4">
@@ -548,13 +593,23 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
                             {row.completedCount}
                           </td>
                           <td className="py-3 px-3 text-right font-semibold text-[#f2b632] tabular-nums">
-                            {formatCurrencyBRL(row.revenueCents)}
+                            {formatCurrencyBRL(rowServRev)}
+                          </td>
+                          <td className="py-3 px-3 text-right font-semibold text-zinc-200 tabular-nums">
+                            {formatCurrencyBRL(rowProdRev)}
                           </td>
                           <td className="py-3 px-3 text-right text-zinc-300 tabular-nums">
-                            {row.commissionPct}%
+                            {row.commissionPct}% / {rowProdPct}%
                           </td>
-                          <td className="py-3 pl-3 text-right font-extrabold text-[#22C55E] tabular-nums">
-                            {formatCurrencyBRL(row.commissionCents)}
+                          <td className="py-3 pl-3 text-right tabular-nums">
+                            <p className="font-extrabold text-[#22C55E]">
+                              {formatCurrencyBRL(row.commissionCents)}
+                            </p>
+                            {rowProdComm > 0 && (
+                              <p className="text-[10px] text-zinc-400">
+                                Serv: {formatCurrencyBRL(rowServComm)} + Prod: {formatCurrencyBRL(rowProdComm)}
+                              </p>
+                            )}
                           </td>
                         </tr>
                       );
@@ -571,7 +626,18 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
                         </td>
                         <td className="pt-3 px-3 text-right text-[#f2b632] tabular-nums">
                           {formatCurrencyBRL(
-                            barberBreakdown.reduce((acc, r) => acc + r.revenueCents, 0)
+                            barberBreakdown.reduce(
+                              (acc, r) =>
+                                acc +
+                                (r.serviceRevenueCents ??
+                                  Math.max(0, r.revenueCents - (r.productRevenueCents ?? 0))),
+                              0
+                            )
+                          )}
+                        </td>
+                        <td className="pt-3 px-3 text-right text-zinc-200 tabular-nums">
+                          {formatCurrencyBRL(
+                            barberBreakdown.reduce((acc, r) => acc + (r.productRevenueCents ?? 0), 0)
                           )}
                         </td>
                         <td className="pt-3 px-3 text-right text-zinc-500">—</td>

@@ -10,6 +10,7 @@ const barberPublicSelect = {
   email: true,
   role: true,
   commissionPct: true,
+  productCommissionPct: true,
   sortOrder: true,
   isActive: true,
   createdAt: true,
@@ -26,12 +27,37 @@ export async function GET() {
   }
 
   try {
-    const barbers = await prisma.barber.findMany({
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-      select: barberPublicSelect,
+    const [barbers, reviewStats] = await Promise.all([
+      prisma.barber.findMany({
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: barberPublicSelect,
+      }),
+      prisma.barberReview.groupBy({
+        by: ["barberId"],
+        _avg: { rating: true },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const reviewByBarber = new Map<string, { avgRating: number | null; reviewCount: number }>();
+    for (const stat of reviewStats) {
+      reviewByBarber.set(stat.barberId, {
+        avgRating:
+          stat._avg.rating !== null ? Math.round(stat._avg.rating * 10) / 10 : null,
+        reviewCount: stat._count._all,
+      });
+    }
+
+    const enriched = barbers.map((b) => {
+      const stats = reviewByBarber.get(b.id);
+      return {
+        ...b,
+        avgRating: stats?.avgRating ?? null,
+        reviewCount: stats?.reviewCount ?? 0,
+      };
     });
 
-    return NextResponse.json({ barbers });
+    return NextResponse.json({ barbers: enriched });
   } catch (error) {
     console.error("GET /api/admin/barbers error:", error);
     return NextResponse.json({ error: "Erro ao listar barbeiros." }, { status: 500 });
@@ -58,7 +84,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { name, email, password, role, commissionPct, isActive } = parsed.data;
+    const { name, email, password, role, commissionPct, productCommissionPct, isActive } =
+      parsed.data;
 
     const existing = await prisma.barber.findUnique({
       where: { email },
@@ -84,6 +111,7 @@ export async function POST(request: NextRequest) {
         passwordHash,
         role,
         commissionPct,
+        productCommissionPct,
         isActive,
         sortOrder: (maxSort._max.sortOrder ?? -1) + 1,
       },
