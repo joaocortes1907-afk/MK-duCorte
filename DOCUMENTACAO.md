@@ -3,7 +3,7 @@
 **Endereço:** Quadra ARSO 121, Avenida LO 27, 20 — Plano Diretor Sul, Palmas/TO *(ao lado do Medalhão de Ouro)*  
 **WhatsApp:** (63) 98428-5282  
 **Acesso Online:** `https://mk-ducorte12.vercel.app`  
-**Versão:** 2.0 — Plataforma Web & Celular (PWA Instalável)
+**Versão:** 2.1 — Plataforma Web & Celular (PWA Instalável)
 
 ---
 
@@ -24,10 +24,11 @@ Quem acessa pelo link da bio do Instagram ou pelo Google Maps encontra uma vitri
 
 1. **Agendamento sem burocracia (em menos de 30 segundos):**
    - **Passo 1 — Serviços:** o cliente escolhe um ou mais serviços (ex.: *Corte + Barba*) com busca rápida, preço e duração somados automaticamente.
-   - **Passo 2 — Barbeiro, Data e Horário:** escolhe o profissional preferido (**Mikael**, **Barbeiro 2**, **Barbeiro 3**, **Barbeiro 4**) ou **"Sem preferência"** (o sistema encontra automaticamente o primeiro barbeiro livre), com horários disponíveis em tempo real até 30 dias à frente.
+   - **Passo 2 — Barbeiro, Data e Horário:** escolhe o profissional preferido (**Mikael**, **Barbeiro 2**, **Barbeiro 3**, **Barbeiro 4** — destacados em amarelo com a nota média de avaliações de cada um) ou **"Sem preferência"** (o sistema encontra automaticamente o primeiro barbeiro livre), com horários disponíveis em tempo real até 30 dias à frente.
    - **Passo 3 — Confirmação:** informa Nome e WhatsApp (preenchidos automaticamente se tiver conta) e recebe um **Código de Consulta** exclusivo (ex.: `MK-4F9A`) com atalho direto para o WhatsApp da barbearia.
-2. **Meus Agendamentos com Reagendamento e Cancelamento Rápido:**
+2. **Meus Agendamentos, Reagendamento e Avaliação do Barbeiro:**
    - O cliente pode acompanhar seus horários, **reagendar para outro dia/horário** em poucos cliques ou cancelar online respeitando o prazo mínimo definido pela barbearia (padrão: **2 horas**). Abaixo desse prazo, o sistema bloqueia o cancelamento automático e direciona o cliente para avisar no WhatsApp.
+   - **Avaliação dos Barbeiros:** após o corte ser concluído, o cliente pode avaliar o barbeiro de **1 a 5 estrelas** e deixar um comentário opcional (1 avaliação por atendimento). As notas aparecem na escolha do profissional e na seção de depoimentos da página inicial.
 3. **Conta do Cliente e Programa de Fidelidade Real:**
    - Cada atendimento concluído gera automaticamente **1 ponto por R\$ 1,00 pago**.
    - No perfil, o cliente acompanha seu saldo, extrato de pontos e quanto falta para resgatar prêmios reais — já configurados inicialmente com **Barba Grátis (200 pts)** e **Corte Grátis (300 pts)** *(pontuação 100% editável pelo dono a qualquer momento)*.
@@ -42,10 +43,10 @@ Para manter total organização e sigilo financeiro, o painel possui **dois nív
 | :--- | :---: | :---: |
 | **Agenda** | Vê e gerencia a agenda dos **4 barbeiros** (com filtro por profissional) | Vê e gerencia **apenas a própria agenda** |
 | **Encaixes, Bloqueios, Faltas e Reagendamento** | Para qualquer barbeiro da equipe | Apenas na própria agenda |
-| **Fechar Comanda (com Desconto e Resgate de Pontos)** | Sim | Sim (nos próprios atendimentos) |
+| **Fechar Comanda (Desconto, Produtos, Troco e Fidelidade)** | Sim | Sim (nos próprios atendimentos + venda avulsa de produtos) |
 | **Clientes & Ficha Técnica do Corte** | Acesso completo + configuração de prêmios | Consulta e edita ficha técnica dos cortes |
-| **Financeiro & Comissões** | Faturamento total, despesas, lucro líquido e **comissão de cada barbeiro** | Vê apenas a **própria produção e comissão** (nunca vê despesas nem o caixa dos colegas) |
-| **Serviços, Horários, Emergência e Equipe** | Controle total | Oculto e bloqueado |
+| **Financeiro & Comissões (Serviços + Produtos 50%)** | Faturamento total (Serviços + Produtos), despesas, lucro líquido e **comissão detalhada de cada barbeiro** | Vê apenas a **própria produção e comissão (serviços + 50% em produtos)**, sem ver despesas nem o caixa dos colegas |
+| **Serviços, Produtos, Horários, Emergência e Equipe** | Controle total (inclui estoque de produtos e notas médias dos barbeiros) | Oculto e bloqueado |
 
 ---
 
@@ -58,17 +59,18 @@ Para manter total organização e sigilo financeiro, o painel possui **dois nív
   - **Controle de Faltas ("Deu Bolo"):** registra faltas liberando o horário na hora e exibe um alerta discreto (*"⚠ 1 falta anterior"*) caso o cliente volte a agendar.
   - **Cancelamento por Imprevisto:** registra o motivo e gera na hora uma mensagem educada pronta no WhatsApp para avisar o cliente.
   - **Fechar por Imprevisto (Emergência):** pausa instantaneamente novos agendamentos no site em caso de imprevisto na loja.
-- **Fechamento de Comanda Flexível:**
-  - Permite adicionar ou remover serviços extras, escolher a forma de pagamento (*Pix, Crédito, Débito ou Dinheiro*), aplicar **Desconto** ou digitar direto o **Valor Combinado** para clientes de afinidade (com observação opcional) e **Resgatar Prêmios de Fidelidade** com débito automático dos pontos.
+- **Fechamento de Comanda Flexível & Venda de Produtos:**
+  - Permite adicionar ou remover serviços extras, incluir **produtos vendidos** (pomadas, óleos, balms, etc. com baixa automática no estoque), escolher a forma de pagamento (*Pix, Crédito, Débito ou Dinheiro*), aplicar **Desconto** ou digitar direto o **Valor Combinado** para clientes de afinidade (com observação opcional) e **Resgatar Prêmios de Fidelidade** com débito automático dos pontos.
+  - **Venda Avulsa de Balcão ("+ Venda Produto"):** para registrar rapidamente a venda de uma pomada ou produto mesmo quando o cliente não agendou corte.
   - **Calculadora de Troco (Dinheiro):** ao selecionar *Dinheiro*, permite digitar o valor entregue pelo cliente (ou tocar nos atalhos de **R$ 50**, **R$ 100** e **R$ 200**) e exibe na hora o **troco a devolver** já considerando descontos e resgates.
 - **Mini-CRM de Clientes (`/admin/clientes`):**
   - Mostra quantas vezes cada cliente já veio, quanto já gastou, última visita, saldo de pontos e histórico de faltas.
   - **Ficha Técnica do Corte:** anotações do barbeiro (ex.: *"Mid fade navalhado, topo na tesoura"*) que aparecem automaticamente no card da agenda quando o cliente volta.
   - **Reativação de Sumidos (+30 dias):** filtra clientes que não aparecem há mais de 30 dias e oferece botão de WhatsApp com mensagem pronta para trazê-los de volta.
-- **Financeiro, Despesas e Comissões (`/admin/financeiro`):**
-  - Visão por **Dia, Semana, Mês e Ano** com gráfico evolutivo, divisão por forma de pagamento, controle de despesas, cálculo real de **Lucro Líquido** e tabela automática de **repasse/comissão por barbeiro**.
-- **Gestão de Equipe (`/admin/equipe`):**
-  - O Mikael edita livremente o nome real dos barbeiros, e-mail de login, senha, percentual de comissão e ativa/pausa profissionais sem depender de suporte técnico.
+- **Financeiro, Despesas e Comissões de Serviços + Produtos (`/admin/financeiro`):**
+  - Visão por **Dia, Semana, Mês e Ano** com gráfico evolutivo, quebra de faturamento **Serviços vs. Produtos**, divisão por forma de pagamento, controle de despesas, cálculo real de **Lucro Líquido** e tabela automática de **repasse/comissão por barbeiro** (calculando separadamente comissão de serviços e **50% nos produtos vendidos**).
+- **Gestão de Equipe e Avaliações (`/admin/equipe`):**
+  - O Mikael edita livremente o nome real dos barbeiros, e-mail de login, senha, `% de comissão em serviços`, `% de comissão em produtos`, ativa/pausa profissionais e acompanha a **nota média de avaliação (`★`)** de cada barbeiro.
 
 ---
 
@@ -83,12 +85,12 @@ Por segurança e estética, **não existe botão "Painel" visível no site públ
 
 ### Acessos Iniciais Configurados *(senha padrão inicial: `Mk@123456`)*
 
-| Profissional | Perfil | E-mail de Acesso | Comissão Inicial |
+| Profissional | Perfil | E-mail de Acesso | Comissões (Serv. / Prod.) |
 | :--- | :--- | :--- | :---: |
-| **Mikael** | Dono (Administrador) | `admin@mkducorte.com.br` | 100% |
-| **Barbeiro 2** | Barbeiro | `barbeiro2@mkducorte.com.br` | 50% |
-| **Barbeiro 3** | Barbeiro | `barbeiro3@mkducorte.com.br` | 50% |
-| **Barbeiro 4** | Barbeiro | `barbeiro4@mkducorte.com.br` | 50% |
+| **Mikael** | Dono (Administrador) | `admin@mkducorte.com.br` | 100% / 100% |
+| **Barbeiro 2** | Barbeiro | `barbeiro2@mkducorte.com.br` | 50% / 50% |
+| **Barbeiro 3** | Barbeiro | `barbeiro3@mkducorte.com.br` | 50% / 50% |
+| **Barbeiro 4** | Barbeiro | `barbeiro4@mkducorte.com.br` | 50% / 50% |
 
 > *Recomendação antes da abertura oficial: acessar a aba **Equipe** com a conta do Mikael para personalizar os nomes reais dos 3 barbeiros, ajustar as comissões e definir senhas individuais fortes.*
 
@@ -113,4 +115,4 @@ Com a base web e o banco de dados já consolidados, a próxima etapa prevista in
 - **Publicação na App Store e Google Play** com login unificado (o mesmo app identifica automaticamente se quem entrou é Cliente, Barbeiro ou Dono);
 - **Notificações Push automáticas** (confirmação de agendamento, lembrete 24h/2h antes do corte e avisos de retorno);
 - **Adequação formal à LGPD** (Política de Privacidade pública, aceite registrado e exportação/anonimização de dados);
-- **Recursos extras opcionais:** Clube de Assinatura Mensal (*Clube MK*), venda de produtos na comanda, fila de espera para sexta/sábado e fotos oficiais da barbearia na vitrine.
+- **Recursos extras opcionais:** Clube de Assinatura Mensal (*Clube MK*), fila de espera para sexta/sábado e fotos oficiais da barbearia na vitrine.

@@ -4,7 +4,7 @@
 | :--- | :--- |
 | **Projeto** | Sistema Próprio de Agendamento e Gestão — Barbearia MK duCorte |
 | **Cliente** | Barbearia MK duCorte (Palmas/TO — Quadra ARSO 121, Av. LO 27, 20, ao lado do Medalhão de Ouro) |
-| **Versão** | 2.0 (Multi-Barbeiro 4 Cadeiras + RBAC + Fidelidade com Resgate + `NO_SHOW` + Mini-CRM + Reagendamento + Desconto na Comanda) |
+| **Versão** | 2.1 (Multi-Barbeiro 4 Cadeiras + RBAC + Produtos & Comissão 50% + Avaliações de Barbeiros + Fidelidade com Resgate + `NO_SHOW` + Mini-CRM + Reagendamento) |
 | **Fuso Horário Oficial** | `America/Araguaina` (UTC-03:00) |
 | **Ambiente de Produção** | Vercel + Neon PostgreSQL (`https://mk-ducorte12.vercel.app`) |
 
@@ -29,7 +29,8 @@ Substituir o aplicativo de terceiros (AppBarber) por uma plataforma **100% próp
 - Cadastro/login de clientes e **Programa de Fidelidade completo** (acúmulo + catálogo de prêmios + resgate real no checkout);
 - Painel administrativo autenticado com **RBAC (Dono `ADMIN` vs. Barbeiro `BARBER`)**:
   - **Agenda (Dia/Semana)** por barbeiro ou visão consolidada (Dono), Encaixe Manual, Bloqueio de Horários, Controle de Faltas (`NO_SHOW`), **Reagendamento Rápido**, Cancelamento por Imprevisto (WhatsApp pronto) e Fechamento de Emergência;
-  - **Fechamento de Comanda (Checkout)** com ajuste de serviços, método de pagamento, **Desconto / Valor Combinado** e **Resgate de Pontos de Fidelidade**;
+  - **Fechamento de Comanda (Checkout) e Produtos:** ajuste de serviços, adição de **produtos vendidos** com baixa atômica no estoque, **Venda Avulsa de Balcão**, método de pagamento, **Calculadora de Troco (Dinheiro)**, **Desconto / Valor Combinado** e **Resgate de Pontos de Fidelidade**;
+- **Avaliação dos Barbeiros pelos Clientes:** avaliação de 1 a 5 estrelas + comentário opcional em `/meus-agendamentos` após conclusão, com nota média exibida nos botões dos barbeiros na vitrine, seção de avaliações recentes e painel de Equipe;
   - **Mini-CRM (`/admin/clientes`)** com histórico unificado por WhatsApp, LTV, filtro de **sumidos (+30 dias)** com mensagem pronta de reativação, **Ficha Técnica do Corte** e configuração de prêmios de fidelidade;
   - **Dashboard Financeiro** com KPIs, gráfico evolutivo, breakdown por pagamento, despesas (Dono) e **Produção & Comissões por Barbeiro** (visão individual para cada barbeiro);
   - **Gestão de Equipe (`/admin/equipe`)**, Serviços (`/admin/servicos`) e Horários (`/admin/horarios`) exclusivas do Dono;
@@ -39,7 +40,7 @@ Substituir o aplicativo de terceiros (AppBarber) por uma plataforma **100% próp
 - Publicação nas lojas **App Store** e **Google Play** com **Login Unificado por Permissão** (`CLIENT`, `BARBER`, `ADMIN`);
 - Envio automático de notificações push (lembretes 24h/2h antes, alertas de reagendamento/cancelamento e ciclo de retorno);
 - Pacote formal de **LGPD** (página `/privacidade`, consentimento registrado, exportação de dados e anonimização ao excluir conta);
-- Clube de assinatura recorrente (*Clube MK*), venda de produtos na comanda, fila de espera e sinal via Pix anti-no-show.
+- Clube de assinatura recorrente (*Clube MK*), fila de espera e sinal via Pix anti-no-show.
 
 ---
 
@@ -70,6 +71,7 @@ Substituir o aplicativo de terceiros (AppBarber) por uma plataforma **100% próp
 - **RF09 — Consulta manual segura:** Permitir localizar reserva informando **WhatsApp + Código de Consulta**, impedindo visualização ou alteração por terceiros apenas com o telefone.
 - **RF10 — Cancelamento online com janela mínima:** Permitir cancelamento enquanto faltar pelo menos `minCancelNoticeMin` (padrão 2h); abaixo desse prazo, desabilitar o botão e exibir atalho para avisar no WhatsApp.
 - **RF11 — Reagendamento rápido pelo cliente:** Em agendamentos futuros `CONFIRMED` dentro do prazo permitido (`minCancelNoticeMin`), exibir botão **"Reagendar"** que abre modal com datas de 30 dias e horários livres do barbeiro vinculado (`POST /api/appointments/[code]/reschedule`), atualizando `startAt` e `endAt` atomicamente sem duplicar reserva.
+- **RF11b — Avaliação dos barbeiros pelos clientes:** Em atendimentos com status `COMPLETED` ainda não avaliados em `/meus-agendamentos`, exibir botão **"Avaliar Barbeiro"** (1 a 5 estrelas + comentário opcional de até 300 caracteres → `POST /api/appointments/[code]/review`), validando posse (sessão autenticada ou telefone + código) e unicidade (1 avaliação por atendimento). Exibir nota média (`★ X.X`) nos botões dos barbeiros na vitrine (`/`), seção de avaliações recentes e na aba **Equipe**.
 
 ### Módulo C — Conta do Cliente e Programa de Fidelidade (Acúmulo + Resgate)
 - **RF12 — Cadastro, login e gestão da conta:** Permitir criar conta em `/perfil` (Nome, E-mail, WhatsApp, Senha `bcryptjs`), editar perfil, trocar senha e excluir conta.
@@ -103,9 +105,9 @@ Substituir o aplicativo de terceiros (AppBarber) por uma plataforma **100% próp
 - **RF32 — Configuração de Prêmios de Fidelidade (exclusivo `ADMIN`):** Permitir alterar nome, descrição, custo em pontos, valor de desconto em R\$ e status ativo/pausado dos prêmios (`PATCH /api/admin/rewards/[id]`).
 
 ### Módulo H — Financeiro, Comissões, Serviços e Horários
-- **RF33 — Dashboard Financeiro do Dono (`ADMIN`):** Filtros por Dia, Semana, Mês e Ano + filtro opcional por barbeiro; KPIs (Lucro Líquido, Faturamento Bruto, Despesas, Atendimentos, Ticket Médio), gráfico Recharts, detalhamento por método de pagamento, CRUD de despesas e tabela **Produção & Comissão por Barbeiro**.
-- **RF34 — Financeiro Individual do Barbeiro (`BARBER`):** Exibir apenas **Minha Comissão (`X%`)**, **Faturamento Gerado**, **Meus Atendimentos** e **Ticket Médio**, ocultando despesas da loja e faturamento dos demais barbeiros.
-- **RF35 — Gestão de Serviços e Horários (exclusivo `ADMIN`):** CRUD completo de serviços (desativação lógica via `isActive`) e configuração do expediente semanal, almoço opcional e janela mínima de cancelamento.
+- **RF33 — Dashboard Financeiro do Dono (`ADMIN`):** Filtros por Dia, Semana, Mês e Ano + filtro opcional por barbeiro; KPIs (Lucro Líquido, Faturamento Bruto somando serviços + produtos vendidos, Despesas, Atendimentos, Ticket Médio), gráfico Recharts, detalhamento por método de pagamento, CRUD de despesas e tabela **Produção & Comissão por Barbeiro** (separando comissão de serviços e comissão de produtos).
+- **RF34 — Financeiro Individual do Barbeiro (`BARBER`):** Exibir apenas **Minha Comissão Total** (com detalhamento de comissão de serviços e **50% em produtos vendidos**), **Faturamento Gerado**, **Meus Atendimentos** e **Ticket Médio**, ocultando despesas da loja e faturamento dos demais barbeiros.
+- **RF35 — Gestão de Serviços, Produtos e Horários (exclusivo `ADMIN`):** CRUD completo de serviços e **Produtos** (preço, estoque opcional ou ilimitado, ativar/pausar) em `/admin/servicos`, venda avulsa de produtos em `/admin/agenda` (`POST /api/admin/product-sales`) e configuração do expediente semanal, almoço opcional e janela mínima de cancelamento.
 
 ---
 
@@ -124,7 +126,9 @@ Substituir o aplicativo de terceiros (AppBarber) por uma plataforma **100% próp
   - Pontos ganhos = `Math.floor(totalCents / 100)` sobre o valor efetivamente pago (cortesia `R$ 0,00` gera 0 pontos e atendimentos já concluídos não pontuam novamente).
 - **RN08 — Comportamento de `NO_SHOW`:** `NO_SHOW` não ocupa agenda (`ACTIVE_OCCUPYING_STATUSES` contém apenas `CONFIRMED` e `IN_CHAIR`) e não entra no faturamento.
 - **RN09 — Isolamento estrito por perfil (RBAC):** Rotas `/api/admin/**` validam `session.role` e `barberId` no servidor; tentativas de um `BARBER` acessar/alterar recursos de outro barbeiro ou configurações do Dono retornam `403 Forbidden`.
-- **RN10 — Cálculo de comissão por barbeiro:** `commissionCents = Math.round((revenueCents * commissionPct) / 100)` sobre o faturamento concluído (`totalCents`) de cada barbeiro no período.
+- **RN10 — Cálculo de comissão por barbeiro (Serviços + Produtos):** Para cada barbeiro, `serviceCommissionCents = Math.round((serviceRevenueCents * commissionPct) / 100)` e `productCommissionCents = Math.round((productRevenueCents * productCommissionPct) / 100)` (padrão `50%` para barbeiros e `100%` para o dono), com `commissionCents = serviceCommissionCents + productCommissionCents`.
+- **RN10b — Baixa atômica de estoque de produtos:** Produtos com `stockQty` preenchido têm estoque decrementado atomicamente via `updateMany` condicional (`stockQty >= quantity`) dentro de `prisma.$transaction`, impedindo estoque negativo em vendas simultâneas; produtos com `stockQty = null` possuem estoque ilimitado.
+- **RN10c — Unicidade e autenticidade de avaliações:** Somente atendimentos concluídos (`COMPLETED`) podem ser avaliados, limitados a 1 avaliação por `appointmentId` (`@unique` no banco) e nota inteira de `1` a `5`.
 - **RN11 — Janela mínima de cancelamento e reagendamento:** Ações online do cliente exigem `(startAt - agora) >= minCancelNoticeMin`.
 - **RN12 — Normalização de telefone BR:** Validação de 10 ou 11 dígitos brasileiros via Zod e persistência normalizada com DDI `55` (ex.: `5563984285282`).
 
@@ -150,9 +154,13 @@ Substituir o aplicativo de terceiros (AppBarber) por uma plataforma **100% próp
 | Entidade | Responsabilidade |
 | :--- | :--- |
 | `ShopSettings` | Configurações gerais (nome, endereço, telefone, janela de cancelamento, modo emergência, comodidades e pagamentos). |
-| `Barber` | Profissionais da barbearia (`name`, `email`, `passwordHash`, `role` `ADMIN`/`BARBER`, `commissionPct`, `sortOrder`, `isActive`). |
+| `Barber` | Profissionais da barbearia (`name`, `email`, `passwordHash`, `role` `ADMIN`/`BARBER`, `commissionPct`, `productCommissionPct`, `sortOrder`, `isActive`). |
 | `BusinessHours` | Expediente semanal (dia, abertura, fechamento e almoço opcional). |
 | `Service` | Catálogo de serviços (`priceCents`, `durationMin`, `isActive`). |
+| `Product` | Catálogo de produtos de barbearia (`name`, `priceCents`, `stockQty` opcional, `isActive`). |
+| `AppointmentProduct` | Snapshot imutável dos produtos vendidos dentro de uma comanda (`productName`, `unitPriceCents`, `quantity`). |
+| `ProductSale` | Registro de vendas avulsas de produtos no balcão vinculadas ao barbeiro (`barberId`, `totalCents`, `paymentMethod`, `soldAt`). |
+| `BarberReview` | Avaliações de clientes por atendimento concluído (`appointmentId @unique`, `barberId`, `rating` 1..5, `comment`). |
 | `Client` | Contas de clientes autenticados com saldo acumulado de `loyaltyPoints`. |
 | `LoyaltyReward` | Prêmios configuráveis de fidelidade (`name`, `description`, `pointsCost`, `discountCents`, `isActive`). |
 | `LoyaltyTransaction` | Extrato auditável de créditos (`+`) e resgates (`-`) de pontos. |
@@ -174,5 +182,6 @@ Substituir o aplicativo de terceiros (AppBarber) por uma plataforma **100% próp
 | `RN04`, `RN06`, `RF27` — Desconto / valor combinado no checkout e Zod | [`tests/checkout-discount.test.ts`](./tests/checkout-discount.test.ts) | Aprovado (12 testes) |
 | `RN07`, `RN08`, `RF11`, `RF31` — Resgate de fidelidade, `NO_SHOW`, reagendamento e ficha técnica | [`tests/loyalty-and-reschedule.test.ts`](./tests/loyalty-and-reschedule.test.ts) | Aprovado (13 testes) |
 | `RN02`, `RN09`, `RN10`, `RF19` — Multi-barbeiro, schemas de equipe e comissões em centavos | [`tests/multi-barber.test.ts`](./tests/multi-barber.test.ts) | Aprovado (10 testes) |
+| `RN10`, `RN10b`, `RN10c`, `RF11b`, `RF35` — Produtos, venda avulsa, comissão 50% e avaliações 1–5 | [`tests/products-and-reviews.test.ts`](./tests/products-and-reviews.test.ts) | Aprovado (16 testes) |
 | `RN12` — Normalização e máscara de telefone BR (DDI 55) | [`tests/phone.test.ts`](./tests/phone.test.ts) | Aprovado (3 testes) |
-| **Total Geral** | **7 arquivos de teste (Vitest)** | **49/49 Aprovados** |
+| **Total Geral** | **8 arquivos de teste (Vitest)** | **65/65 Aprovados** |

@@ -5,7 +5,7 @@
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![Prisma](https://img.shields.io/badge/Prisma-ORM-2D3748?style=flat-square&logo=prisma)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-336791?style=flat-square&logo=postgresql&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-49_testes-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-65_testes-6E9F18?style=flat-square&logo=vitest&logoColor=white)
 
 Plataforma web responsiva e **PWA instalável** desenvolvida sob medida para a **Barbearia MK duCorte** (Palmas/TO), substituindo aplicativos de terceiros com **identidade visual 100% própria** (visual editorial dark com fundo WebGL, tipografia Outfit/Plus Jakarta e destaques dourados baseados na logo oficial), operação simultânea para **4 barbeiros**, posse integral do banco de dados e gestão unificada para PC (bancada) e celular.
 
@@ -21,9 +21,10 @@ Plataforma web responsiva e **PWA instalável** desenvolvida sob medida para a *
 - **Vitrine da Barbearia (`/`):** logo oficial com marca d'água sutil, fundo WebGL, status em tempo real (*Aberto para agendamentos* / *Fechado por imprevisto*), endereço com rota direta no Google Maps (*Ao lado do Medalhão de Ouro*), expediente semanal, comodidades, formas de pagamento e menu mobile compacto de 3 pontos (`⋮`).
 - **Agendamento Multi-Barbeiro em 3 Passos:**
   1. **Serviços:** seleção múltipla com busca, ordenação e soma automática de valor e duração.
-  2. **Barbeiro, Data e Horário:** escolha destacada entre os **4 barbeiros** (**Mikael — Dono**, **Barbeiro 2**, **Barbeiro 3**, **Barbeiro 4**) ou **"Sem preferência"** (primeiro barbeiro livre), com calendário de 30 dias e grade de 15 minutos calculada por profissional.
+  2. **Barbeiro, Data e Horário:** escolha destacada em amarelo entre os **4 barbeiros** (**Mikael — Dono**, **Barbeiro 2**, **Barbeiro 3**, **Barbeiro 4**) — exibindo a nota média (`★`) de cada profissional — ou **"Sem preferência"** (primeiro barbeiro livre), com calendário de 30 dias e grade de 15 minutos calculada por profissional.
   3. **Confirmação:** autopreenchimento para clientes logados, máscara de telefone BR, proteção transacional contra *double-booking* (`409 Conflict`) e geração de código único (ex.: `MK-4F9A`).
-- **Meus Agendamentos (`/meus-agendamentos`):** histórico isolado para clientes autenticados, consulta segura por **WhatsApp + Código** para visitantes, exibição do profissional, **reagendamento rápido** e cancelamento online respeitando a janela mínima configurável (padrão: 2h).
+- **Avaliações de Clientes:** seção na vitrine exibindo as avaliações mais recentes dos clientes; em `/meus-agendamentos`, todo atendimento concluído (`COMPLETED`) pode ser avaliado de **1 a 5 estrelas** + comentário opcional (1 avaliação por atendimento).
+- **Meus Agendamentos (`/meus-agendamentos`):** histórico isolado para clientes autenticados, consulta segura por **WhatsApp + Código** para visitantes, exibição do profissional, **avaliação do barbeiro**, **reagendamento rápido** e cancelamento online respeitando a janela mínima configurável (padrão: 2h).
 - **Conta do Cliente & Programa de Fidelidade (`/perfil`):** cadastro/login com senha segura, acúmulo automático (**1 ponto por R\$ 1,00 pago**), catálogo de prêmios com barra de progresso (**Barba Grátis · 200 pts** e **Corte Grátis · 300 pts**, editáveis) e extrato diferenciando créditos (`+`) e resgates (`-`).
 
 ### Painel de Gestão (`/admin` — RBAC: Dono vs. Barbeiro)
@@ -31,13 +32,14 @@ Plataforma web responsiva e **PWA instalável** desenvolvida sob medida para a *
 - **Agenda Multi-Barbeiro (`/admin/agenda`):**
   - Visão consolidada dos 4 barbeiros com filtro por profissional (Dono) ou agenda individual (Barbeiros);
   - **Encaixe Manual**, **Bloqueio de Horários**, **Reagendamento Rápido**, **Controle de Faltas (`NO_SHOW` / "Deu Bolo")** com alerta de histórico de faltas nos cards, **Cancelamento por Imprevisto** (link pronto de WhatsApp) e **Fechamento de Emergência** (exclusivo Dono).
-- **Fechamento de Comanda Completo (Checkout):**
-  - Ajuste de serviços, método de pagamento obrigatório (*Pix, Crédito, Débito, Dinheiro*), **Desconto / Valor Combinado** (com observação opcional), **Resgate Atômico de Prêmios de Fidelidade** e **Calculadora de Troco (Dinheiro)** com atalhos rápidos de notas (**R\$ 50**, **R\$ 100**, **R\$ 200**).
+- **Fechamento de Comanda Completo (Checkout) + Venda de Produtos:**
+  - Ajuste de serviços, adição de **produtos vendidos** (pomadas, óleos, etc. com baixa atômica no estoque), método de pagamento obrigatório (*Pix, Crédito, Débito, Dinheiro*), **Desconto / Valor Combinado** (com observação opcional), **Resgate Atômico de Prêmios de Fidelidade** e **Calculadora de Troco (Dinheiro)** com atalhos rápidos de notas (**R\$ 50**, **R\$ 100**, **R\$ 200**).
+  - Botão **"+ Venda Produto"** na Agenda para vendas avulsas de balcão (sem necessidade de agendamento).
 - **Mini-CRM de Clientes (`/admin/clientes`):** base unificada por WhatsApp com visitas, LTV, pontos, faltas, filtro de **sumidos (+30 dias)** com WhatsApp pronto de reativação, **Ficha Técnica do Corte** (exibida também na agenda) e editor de **Prêmios de Fidelidade** (Dono).
-- **Financeiro & Comissões (`/admin/financeiro`):**
-  - **Dono (`ADMIN`):** KPIs (Lucro Líquido, Faturamento Bruto, Despesas, Atendimentos, Ticket Médio), filtro por barbeiro, gráfico Recharts, breakdown por pagamento, CRUD de despesas e tabela **Produção & Comissão por Barbeiro**.
-  - **Barbeiro (`BARBER`):** visão restrita à **própria produção e comissão** (sem despesas da loja nem caixa dos colegas).
-- **Equipe, Serviços e Horários (exclusivo Dono):** gestão dos 4 barbeiros em `/admin/equipe` (nome, e-mail, senha, `% comissão`, ativo/pausado), catálogo de serviços (`/admin/servicos`) e expediente semanal (`/admin/horarios`).
+- **Financeiro & Comissões de Serviços e Produtos (`/admin/financeiro`):**
+  - **Dono (`ADMIN`):** KPIs (Lucro Líquido, Faturamento Bruto com quebra **Serviços vs. Produtos**, Despesas, Atendimentos, Ticket Médio), filtro por barbeiro, gráfico Recharts, breakdown por pagamento, CRUD de despesas e tabela **Produção & Comissão por Barbeiro** (comissão separada de **Serviços + Produtos**).
+  - **Barbeiro (`BARBER`):** visão restrita à **própria produção e comissão** (detalhando comissão de serviços e **50% nos produtos vendidos**, sem despesas da loja nem caixa dos colegas).
+- **Equipe, Serviços, Produtos e Horários (exclusivo Dono):** gestão dos 4 barbeiros em `/admin/equipe` (nome, e-mail, senha, `% comissão serviços`, `% comissão produtos`, nota média de avaliações e ativo/pausado), catálogo de **Serviços e Produtos** (`/admin/servicos`) e expediente semanal (`/admin/horarios`).
 
 ---
 
@@ -46,8 +48,8 @@ Plataforma web responsiva e **PWA instalável** desenvolvida sob medida para a *
 ```text
 MK duCorte/
 ├── prisma/
-│   ├── schema.prisma              # Modelagem PostgreSQL (Barber, Client, LoyaltyReward, CustomerNote, etc.)
-│   ├── seed.ts                    # Seed inicial (Mikael + 3 barbeiros, serviços, prêmios e demo)
+│   ├── schema.prisma              # Modelagem PostgreSQL (Barber, Product, ProductSale, BarberReview, etc.)
+│   ├── seed.ts                    # Seed inicial (Mikael + 3 barbeiros, serviços, produtos, prêmios e demo)
 │   └── migrations/                # Histórico de migrações SQL
 ├── public/
 │   ├── logo-mk.jpg                # Logo oficial da Barbearia MK duCorte
@@ -65,19 +67,19 @@ MK duCorte/
 │   │   ├── admin/
 │   │   │   ├── layout.tsx         # Shell autenticado com RBAC + meta noindex
 │   │   │   ├── login/             # Tela de autenticação dos barbeiros
-│   │   │   ├── agenda/            # Agenda multi-barbeiro, NO_SHOW, reagendamento, checkout e troco
+│   │   │   ├── agenda/            # Agenda multi-barbeiro, NO_SHOW, reagendamento, checkout, produtos e troco
 │   │   │   ├── clientes/          # Mini-CRM, ficha técnica de corte, sumidos +30d e prêmios
-│   │   │   ├── financeiro/        # Dashboard financeiro, despesas e comissões por barbeiro
-│   │   │   ├── equipe/            # Gestão dos 4 barbeiros e comissões (exclusivo Dono)
-│   │   │   ├── servicos/          # Catálogo e manutenção de serviços (exclusivo Dono)
+│   │   │   ├── financeiro/        # Dashboard financeiro, despesas e comissões (serviços + produtos)
+│   │   │   ├── equipe/            # Gestão dos 4 barbeiros, comissões e notas médias (exclusivo Dono)
+│   │   │   ├── servicos/          # Catálogo de Serviços e Produtos com estoque (exclusivo Dono)
 │   │   │   └── horarios/          # Expediente semanal, almoço e regras (exclusivo Dono)
 │   │   └── api/
-│   │       ├── shop/              # Dados públicos da barbearia, serviços e barbeiros ativos
+│   │       ├── shop/              # Dados públicos da barbearia, serviços, barbeiros (com notas) e avaliações
 │   │       ├── availability/      # Motor de slots (15 min) por barbeiro ou união ("ANY")
-│   │       ├── appointments/      # Criação transacional, consulta segura, reagendamento e cancelamento
+│   │       ├── appointments/      # Criação transacional, consulta, reagendamento, cancelamento e avaliação
 │   │       ├── auth/              # Login, logout e sessão (/api/auth/*)
 │   │       ├── client/            # Registro, login, perfil, prêmios ativos e agendamentos do cliente
-│   │       └── admin/             # Endpoints protegidos com RBAC (agenda, checkout, clients, barbers, rewards, finance...)
+│   │       └── admin/             # Endpoints protegidos com RBAC (agenda, checkout, products, product-sales, clients, barbers, finance...)
 │   ├── components/
 │   │   ├── ui/BrandMark.tsx       # Componente oficial da marca MK duCorte
 │   │   ├── public/                # BookingClient, MyAppointmentsClient, ClientProfileClient
@@ -98,13 +100,14 @@ MK duCorte/
 │       ├── booking-code.ts        # Gerador de código de consulta (MK-XXXX)
 │       ├── client-storage.ts      # Persistência local de reservas para visitantes
 │       └── format.ts              # Formatação de moeda BRL, duração e links wa.me
-├── tests/                         # Suíte de testes unitários (Vitest — 49 testes)
+├── tests/                         # Suíte de testes unitários (Vitest — 65 testes)
 │   ├── slots.test.ts              # Grade de 15 min, almoço, bloqueios e overlap
 │   ├── cancellation.test.ts       # Janela mínima de cancelamento (2h)
 │   ├── finance.test.ts            # KPIs financeiros em centavos e Ticket Médio = 0
 │   ├── checkout-discount.test.ts  # Desconto / valor combinado no checkout e Zod
 │   ├── loyalty-and-reschedule.test.ts # Resgate de fidelidade, NO_SHOW, reagendamento e ficha técnica
 │   ├── multi-barber.test.ts       # Schemas de equipe, agendamento multi-barbeiro e comissões
+│   ├── products-and-reviews.test.ts # Produtos, venda avulsa, comissão 50% em produtos e avaliações
 │   └── phone.test.ts              # Normalização e máscara de telefones BR
 ├── REQUISITOS.md                  # Especificação formal de requisitos v2.0 (RF, RNF e RN)
 ├── DOCUMENTACAO.md                # Apresentação executiva do sistema para o cliente
@@ -124,7 +127,7 @@ MK duCorte/
 | **Validação** | Zod (payloads da API e regras de entrada) |
 | **Autenticação & RBAC** | `bcryptjs` + JWT via `jose` em cookies `HttpOnly` (`ADMIN` / `BARBER` / `CLIENT`) |
 | **Visualização de Dados** | Recharts |
-| **Testes Automatizados** | Vitest (7 suítes / 49 testes) |
+| **Testes Automatizados** | Vitest (8 suítes / 65 testes) |
 | **Hospedagem** | Vercel + Neon Serverless Postgres |
 
 ---
@@ -174,12 +177,12 @@ npm run dev
 
 ### Credenciais Iniciais do Seed *(senha padrão: `Mk@123456`)*
 
-| Profissional | Perfil | E-mail | Comissão inicial |
+| Profissional | Perfil | E-mail | Comissões (Serv. / Prod.) |
 | :--- | :--- | :--- | :---: |
-| **Mikael** | Dono (`ADMIN`) | `admin@mkducorte.com.br` | 100% |
-| **Barbeiro 2** | Barbeiro (`BARBER`) | `barbeiro2@mkducorte.com.br` | 50% |
-| **Barbeiro 3** | Barbeiro (`BARBER`) | `barbeiro3@mkducorte.com.br` | 50% |
-| **Barbeiro 4** | Barbeiro (`BARBER`) | `barbeiro4@mkducorte.com.br` | 50% |
+| **Mikael** | Dono (`ADMIN`) | `admin@mkducorte.com.br` | 100% / 100% |
+| **Barbeiro 2** | Barbeiro (`BARBER`) | `barbeiro2@mkducorte.com.br` | 50% / 50% |
+| **Barbeiro 3** | Barbeiro (`BARBER`) | `barbeiro3@mkducorte.com.br` | 50% / 50% |
+| **Barbeiro 4** | Barbeiro (`BARBER`) | `barbeiro4@mkducorte.com.br` | 50% / 50% |
 
 > **Atenção em Produção:** altere as senhas padrão na aba **Equipe** (`/admin/equipe`) e configure um `JWT_SECRET` exclusivo nas variáveis de ambiente da Vercel antes de liberar o acesso para clientes reais.
 
@@ -206,7 +209,7 @@ Variáveis obrigatórias na Vercel (**Settings → Environment Variables**):
 | `npm run dev` | Inicia o servidor de desenvolvimento |
 | `npm run build` | Gera o build otimizado de produção |
 | `npm start` | Sobe o servidor em modo produção |
-| `npm test` | Executa as 7 suítes de testes unitários (**49 testes** via Vitest) |
+| `npm test` | Executa as 8 suítes de testes unitários (**65 testes** via Vitest) |
 | `npx tsc --noEmit` | Valida a tipagem TypeScript sem emitir arquivos |
 | `npm run db:seed` | Executa o seed inicial da MK duCorte |
 | `npm run db:studio` | Abre o Prisma Studio para inspeção visual do banco |
