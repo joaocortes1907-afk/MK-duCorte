@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { normalizeBrPhone } from "@/domain/phone";
 import { signClientToken, CLIENT_COOKIE_NAME } from "@/lib/client-auth";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const clientLoginSchema = z.object({
   identifier: z.string().trim().min(3, "Informe seu e-mail ou celular."),
@@ -12,6 +13,15 @@ const clientLoginSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    const ip = getClientIp(request);
+    const limit = checkRateLimit(`client-login:${ip}`, 10, 15 * 60 * 1000);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: "Muitas tentativas de login. Tente novamente em alguns minutos." },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
+      );
+    }
+
     const body = await request.json();
     const parsed = clientLoginSchema.safeParse(body);
     if (!parsed.success) {

@@ -17,6 +17,8 @@ import {
   Users,
   Crown,
   User,
+  Copy,
+  Check,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -81,6 +83,7 @@ interface FinanceResponse {
     productRevenueCents?: number;
     productSalesCount?: number;
     expensesCents: number;
+    teamCommissionsCents?: number;
     netProfitCents: number;
     completedCount: number;
     averageTicketCents: number;
@@ -136,6 +139,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
   const [expDate, setExpDate] = useState(initialDate);
   const [expSaving, setExpSaving] = useState(false);
   const [expError, setExpError] = useState<string | null>(null);
+  const [copiedBarberId, setCopiedBarberId] = useState<string | null>(null);
 
   const loadFinance = useCallback(async () => {
     setLoading(true);
@@ -219,9 +223,50 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
     if (res.ok) loadFinance();
   };
 
+  const handleCopyCommission = async (
+    row: NonNullable<FinanceResponse["barberBreakdown"]>[number]
+  ) => {
+    const periodLabel = data?.rangeLabel ?? date;
+    const rowProdRev = row.productRevenueCents ?? 0;
+    const rowServRev =
+      row.serviceRevenueCents ?? Math.max(0, row.revenueCents - rowProdRev);
+    const rowProdPct = row.productCommissionPct ?? 50;
+    const rowProdComm = row.productCommissionCents ?? 0;
+    const rowServComm =
+      row.serviceCommissionCents ?? Math.max(0, row.commissionCents - rowProdComm);
+
+    const summary = [
+      `*MK duCorte — Extrato de Comissão (${periodLabel})*`,
+      `Barbeiro: ${row.barberName}`,
+      `Atendimentos: ${row.completedCount}`,
+      `Serviços: ${formatCurrencyBRL(rowServRev)} (${row.commissionPct}% = ${formatCurrencyBRL(rowServComm)})`,
+      `Produtos: ${formatCurrencyBRL(rowProdRev)} (${rowProdPct}% = ${formatCurrencyBRL(rowProdComm)})`,
+      `*Total a receber: ${formatCurrencyBRL(row.commissionCents)}*`,
+    ].join("\n");
+
+    try {
+      await navigator.clipboard.writeText(summary);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = summary;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+    }
+
+    setCopiedBarberId(row.barberId);
+    setTimeout(() => {
+      setCopiedBarberId((curr) => (curr === row.barberId ? null : curr));
+    }, 2000);
+  };
+
   const isBarber = data?.currentRole === "BARBER";
   const isOwner = data?.currentRole === "ADMIN";
   const barberBreakdown = data?.barberBreakdown ?? [];
+  const teamCommissionsCents = data?.kpis.teamCommissionsCents ?? 0;
   const productRevenueCents =
     data?.productRevenueCents ?? data?.kpis.productRevenueCents ?? 0;
   const serviceRevenueCents =
@@ -394,7 +439,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
                 <div className="flex items-center justify-between text-xs text-zinc-300">
                   <span>Lucro Líquido</span>
@@ -406,6 +451,9 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
                   }`}
                 >
                   {formatCurrencyBRL(data.kpis.netProfitCents)}
+                </p>
+                <p className="text-[11px] text-zinc-400">
+                  Faturamento − Despesas − Comissões
                 </p>
               </div>
 
@@ -431,6 +479,19 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
                 </div>
                 <p className="text-xl font-extrabold text-[#EF4444] tabular-nums">
                   {formatCurrencyBRL(data.kpis.expensesCents)}
+                </p>
+              </div>
+
+              <div className="mk-card-glass rounded-2xl border p-4 space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-zinc-300">
+                  <span>Comissões da Equipe</span>
+                  <Users className="h-4 w-4 text-amber-400" aria-hidden="true" />
+                </div>
+                <p className="text-xl font-extrabold text-amber-300 tabular-nums">
+                  {formatCurrencyBRL(teamCommissionsCents)}
+                </p>
+                <p className="text-[11px] text-zinc-400">
+                  Repasse aos barbeiros no período
                 </p>
               </div>
 
@@ -555,7 +616,8 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
                       <th className="pb-2.5 px-3 text-right">Serviços</th>
                       <th className="pb-2.5 px-3 text-right">Produtos</th>
                       <th className="pb-2.5 px-3 text-right">Comissões (% Serv. / % Prod.)</th>
-                      <th className="pb-2.5 pl-3 text-right">Repasse Total</th>
+                      <th className="pb-2.5 px-3 text-right">Repasse Total</th>
+                      <th className="pb-2.5 pl-3 text-right">Extrato</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#242428]">
@@ -566,6 +628,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
                       const rowProdPct = row.productCommissionPct ?? 50;
                       const rowProdComm = row.productCommissionCents ?? 0;
                       const rowServComm = row.serviceCommissionCents ?? Math.max(0, row.commissionCents - rowProdComm);
+                      const isCopied = copiedBarberId === row.barberId;
                       return (
                         <tr key={row.barberId} className="hover:bg-white/[0.02]">
                           <td className="py-3 pr-4">
@@ -601,7 +664,7 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
                           <td className="py-3 px-3 text-right text-zinc-300 tabular-nums">
                             {row.commissionPct}% / {rowProdPct}%
                           </td>
-                          <td className="py-3 pl-3 text-right tabular-nums">
+                          <td className="py-3 px-3 text-right tabular-nums">
                             <p className="font-extrabold text-[#22C55E]">
                               {formatCurrencyBRL(row.commissionCents)}
                             </p>
@@ -610,6 +673,29 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
                                 Serv: {formatCurrencyBRL(rowServComm)} + Prod: {formatCurrencyBRL(rowProdComm)}
                               </p>
                             )}
+                          </td>
+                          <td className="py-3 pl-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleCopyCommission(row)}
+                              className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold transition ${
+                                isCopied
+                                  ? "border-[#22C55E]/50 bg-[#22C55E]/15 text-[#22C55E]"
+                                  : "border-white/15 bg-white/[0.04] text-zinc-200 hover:border-[#f2b632]/50 hover:text-[#f2b632]"
+                              }`}
+                            >
+                              {isCopied ? (
+                                <>
+                                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Copiado!
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Copiar
+                                </>
+                              )}
+                            </button>
                           </td>
                         </tr>
                       );
@@ -641,11 +727,12 @@ export function FinanceClient({ initialDate }: { initialDate: string }) {
                           )}
                         </td>
                         <td className="pt-3 px-3 text-right text-zinc-500">—</td>
-                        <td className="pt-3 pl-3 text-right text-[#22C55E] tabular-nums">
+                        <td className="pt-3 px-3 text-right text-[#22C55E] tabular-nums">
                           {formatCurrencyBRL(
                             barberBreakdown.reduce((acc, r) => acc + r.commissionCents, 0)
                           )}
                         </td>
+                        <td className="pt-3 pl-3" />
                       </tr>
                     </tfoot>
                   )}

@@ -67,6 +67,7 @@ function formatCentsToBrlInput(cents: number): string {
 export function ClientsClient() {
   const [clients, setClients] = useState<ClientRecord[]>([]);
   const [rewards, setRewards] = useState<LoyaltyReward[]>([]);
+  const [currentRole, setCurrentRole] = useState<"ADMIN" | "BARBER" | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -98,6 +99,7 @@ export function ClientsClient() {
       }
       setClients(data.clients ?? []);
       setRewards(data.rewards ?? []);
+      setCurrentRole(data.currentRole === "BARBER" ? "BARBER" : "ADMIN");
     } catch {
       setError("Erro de conexão ao carregar clientes.");
     } finally {
@@ -287,14 +289,16 @@ export function ClientsClient() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleOpenRewardsModal}
-          className="mk-btn-gold inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-xs font-bold uppercase tracking-wider"
-        >
-          <Gift className="h-4 w-4" aria-hidden="true" />
-          Configurar Prêmios
-        </button>
+        {currentRole === "ADMIN" && (
+          <button
+            type="button"
+            onClick={handleOpenRewardsModal}
+            className="mk-btn-gold inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-xs font-bold uppercase tracking-wider"
+          >
+            <Gift className="h-4 w-4" aria-hidden="true" />
+            Configurar Prêmios
+          </button>
+        )}
       </div>
 
       {/* 4 Compact KPI Summary Cards */}
@@ -584,7 +588,7 @@ export function ClientsClient() {
       )}
 
       {/* MODAL: Configurar Prêmios de Fidelidade */}
-      {showRewardsModal && (
+      {currentRole === "ADMIN" && showRewardsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
           <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-[#242428] bg-[#111113] p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">

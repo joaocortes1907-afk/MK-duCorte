@@ -112,6 +112,9 @@ export function MyAppointmentsClient({
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
 
   // Reschedule modal state
+  const [businessHours, setBusinessHours] = useState<
+    Array<{ dayOfWeek: number; isOpen: boolean }>
+  >([]);
   const [rescheduleTarget, setRescheduleTarget] = useState<ClientAppointmentItem | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState("");
   const [rescheduleTime, setRescheduleTime] = useState("");
@@ -208,6 +211,36 @@ export function MyAppointmentsClient({
     }
   };
 
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/shop")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.businessHours)) {
+          setBusinessHours(
+            data.businessHours.map((h: { dayOfWeek: number; isOpen: boolean }) => ({
+              dayOfWeek: h.dayOfWeek,
+              isOpen: Boolean(h.isOpen),
+            }))
+          );
+        }
+      })
+      .catch(() => {
+        // ignore; fallback allows selecting days if shop hours unavailable
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const hoursByDay = useMemo(() => {
+    const map = new Map<number, boolean>();
+    for (const h of businessHours) {
+      map.set(h.dayOfWeek, h.isOpen);
+    }
+    return map;
+  }, [businessHours]);
+
   const upcomingDates = useMemo(() => {
     const todayStr = toShopDateString(new Date());
     return Array.from({ length: 31 }, (_, index) => {
@@ -216,20 +249,20 @@ export function MyAppointmentsClient({
       const dow = getDayOfWeek(dateStr);
       const dayLabel =
         index === 0 ? "Hoje" : index === 1 ? "Amanhã" : DAY_SHORT_PT[dow] ?? "";
+      const isOpen = hoursByDay.size > 0 ? (hoursByDay.get(dow) ?? false) : true;
       return {
         dateStr,
         dayLabel,
         shortDate: `${day}/${month}`,
+        isOpen,
       };
     });
-  }, []);
+  }, [hoursByDay]);
 
   const openRescheduleModal = (appt: ClientAppointmentItem) => {
     const todayStr = toShopDateString(new Date());
-    const maxDateStr = addDaysToDateString(todayStr, 30);
-    const apptDateStr = toShopDateString(new Date(appt.startAt));
-    const initialDate =
-      apptDateStr >= todayStr && apptDateStr <= maxDateStr ? apptDateStr : todayStr;
+    const firstOpenDate = upcomingDates.find((d) => d.isOpen);
+    const initialDate = firstOpenDate ? firstOpenDate.dateStr : todayStr;
 
     setRescheduleTarget(appt);
     setRescheduleDate(initialDate);
@@ -238,6 +271,17 @@ export function MyAppointmentsClient({
     setSlotsNotice(null);
     setRescheduleError(null);
   };
+
+  useEffect(() => {
+    if (!rescheduleTarget || hoursByDay.size === 0) return;
+    const current = upcomingDates.find((d) => d.dateStr === rescheduleDate);
+    if (current && !current.isOpen) {
+      const firstOpen = upcomingDates.find((d) => d.isOpen);
+      if (firstOpen) {
+        setRescheduleDate(firstOpen.dateStr);
+      }
+    }
+  }, [rescheduleTarget, rescheduleDate, hoursByDay, upcomingDates]);
 
   const closeRescheduleModal = () => {
     if (rescheduling) return;
@@ -809,21 +853,33 @@ export function MyAppointmentsClient({
                     <button
                       key={d.dateStr}
                       type="button"
+                      disabled={!d.isOpen}
                       onClick={() => setRescheduleDate(d.dateStr)}
                       className={`shrink-0 min-w-[74px] rounded-xl border px-3 py-2 text-center transition tabular-nums ${
-                        isSelected
-                          ? "border-[#f2b632] bg-[#f2b632] text-black shadow-[0_0_16px_rgba(242,182,50,0.3)]"
-                          : "border-white/15 bg-black/70 text-zinc-300 hover:border-[#f2b632]/60 hover:text-white"
+                        !d.isOpen
+                          ? "cursor-not-allowed border-white/5 bg-black/40 text-zinc-600 opacity-50"
+                          : isSelected
+                            ? "border-[#f2b632] bg-[#f2b632] text-black shadow-[0_0_16px_rgba(242,182,50,0.3)]"
+                            : "border-white/15 bg-black/70 text-zinc-300 hover:border-[#f2b632]/60 hover:text-white"
                       }`}
                     >
                       <span
                         className={`block text-[10px] font-bold uppercase tracking-wider ${
-                          isSelected ? "text-black/80" : "text-zinc-400"
+                          !d.isOpen
+                            ? "text-zinc-600"
+                            : isSelected
+                              ? "text-black/80"
+                              : "text-zinc-400"
                         }`}
                       >
                         {d.dayLabel}
                       </span>
                       <span className="block text-sm font-bold">{d.shortDate}</span>
+                      {!d.isOpen && (
+                        <span className="block text-[10px] font-semibold text-zinc-500">
+                          Fechado
+                        </span>
+                      )}
                     </button>
                   );
                 })}

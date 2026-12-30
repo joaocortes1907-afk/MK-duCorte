@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 
 const HEAD = `#version 300 es
 precision highp float;
@@ -56,10 +57,13 @@ interface RenderTarget {
 }
 
 export function LiquidChrome() {
+  const pathname = usePathname();
+  const disabled = Boolean(pathname?.startsWith("/admin"));
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
+    if (disabled) return;
     const box = boxRef.current;
     const cv = canvasRef.current;
     if (!box || !cv) return;
@@ -421,7 +425,9 @@ export function LiquidChrome() {
       if (chrome) gl.deleteProgram(chrome);
       if (sim) gl.deleteProgram(sim);
     };
-  }, []);
+  }, [disabled]);
+
+  if (disabled) return null;
 
   return (
     <div ref={boxRef} className="lc" aria-hidden="true">

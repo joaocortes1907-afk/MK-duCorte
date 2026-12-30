@@ -54,7 +54,26 @@ export async function getAdminSession(): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
-  return verifySessionToken(token);
+
+  const payload = await verifySessionToken(token);
+  if (!payload) return null;
+
+  const { prisma } = await import("@/lib/prisma");
+  const barber = await prisma.barber.findUnique({
+    where: { id: payload.barberId },
+    select: { id: true, name: true, email: true, role: true, isActive: true },
+  });
+
+  if (!barber || !barber.isActive) {
+    return null;
+  }
+
+  return {
+    barberId: barber.id,
+    email: barber.email,
+    name: barber.name,
+    role: barber.role,
+  };
 }
 
 export async function requireAdminSession(): Promise<SessionPayload> {

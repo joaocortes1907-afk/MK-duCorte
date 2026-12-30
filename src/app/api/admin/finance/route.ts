@@ -371,6 +371,7 @@ export async function GET(request: NextRequest) {
         kpis: {
           ...kpis,
           expensesCents: 0,
+          teamCommissionsCents: 0,
           netProfitCents: kpis.grossRevenueCents,
         },
         myCommission: {
@@ -492,6 +493,18 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    const teamCommissionsCents = barberBreakdown
+      .filter((b) => b.role !== "ADMIN")
+      .reduce((sum, b) => sum + b.commissionCents, 0);
+
+    const adminKpis = {
+      ...kpis,
+      teamCommissionsCents,
+      netProfitCents: !filterBarberId
+        ? grossRevenueCents - baseKpis.expensesCents - teamCommissionsCents
+        : grossRevenueCents - baseKpis.expensesCents,
+    };
+
     const activeBarbersList = allBarbers
       .filter((b) => b.isActive)
       .map((b) => ({
@@ -507,7 +520,7 @@ export async function GET(request: NextRequest) {
       date: dateStr,
       rangeLabel,
       currentRole: "ADMIN",
-      kpis,
+      kpis: adminKpis,
       barberBreakdown,
       barbers: activeBarbersList,
       series,

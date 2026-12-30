@@ -12,6 +12,8 @@ import {
   UserCog,
   LogOut,
   ExternalLink,
+  MoreHorizontal,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
@@ -49,6 +51,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [currentBarber, setCurrentBarber] = useState<CurrentBarber | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     if (pathname === "/admin/login") return;
@@ -73,6 +80,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const isOwner = currentBarber?.role === "ADMIN";
   const isBarber = currentBarber?.role === "BARBER";
   const visibleNavItems = NAV_ITEMS.filter((item) => !item.adminOnly || isOwner);
+  const mobilePrimaryItems = NAV_ITEMS.filter((item) => !item.adminOnly);
+  const mobileMoreItems: Array<{ href: string; label: string; icon: LucideIcon }> = [
+    { href: "/admin/servicos", label: "Serviços & Produtos", icon: Scissors },
+    { href: "/admin/horarios", label: "Horários", icon: Clock },
+    { href: "/admin/equipe", label: "Equipe", icon: UserCog },
+  ];
+  const isMoreRouteActive = mobileMoreItems.some((item) =>
+    pathname.startsWith(item.href)
+  );
   const roleLabel = isOwner ? "Dono" : "Barbeiro";
   const mobileSubtitle = currentBarber
     ? `${currentBarber.name} · ${roleLabel}`
@@ -181,40 +197,106 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">{children}</div>
       </main>
 
+      {/* Mobile "Mais" Drawer for ADMIN */}
+      {isOwner && moreOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <button
+            type="button"
+            aria-label="Fechar menu Mais"
+            onClick={() => setMoreOpen(false)}
+            className="absolute inset-0 bg-black/70 backdrop-blur-xs"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mais opções do painel"
+            className="fixed inset-x-0 bottom-[60px] z-50 rounded-t-2xl border-t border-[#f2b632]/30 bg-[#0d0d10]/95 px-4 pt-4 pb-5 shadow-[0_-12px_40px_rgba(0,0,0,0.85)] backdrop-blur-xl"
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/15" />
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#f2b632]">
+                Gestão da Barbearia
+              </p>
+              <button
+                type="button"
+                aria-label="Fechar menu"
+                onClick={() => setMoreOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-zinc-400 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              {mobileMoreItems.map((item) => {
+                const Icon = item.icon;
+                const active = pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMoreOpen(false)}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex min-h-[48px] items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm font-semibold transition ${
+                      active
+                        ? "border-[#f2b632]/50 bg-[#f2b632] text-black shadow-[0_0_20px_rgba(242,182,50,0.25)]"
+                        : "border-white/10 bg-white/[0.03] text-zinc-200 hover:border-[#f2b632]/40 hover:text-[#f2b632]"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Mobile Fixed Bottom Navigation */}
-      <nav aria-label="Navegação mobile" className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-black/90 backdrop-blur-md lg:hidden">
-        <div className={`grid ${visibleNavItems.length > 3 ? "grid-cols-6" : "grid-cols-3"}`}>
-          {visibleNavItems.map((item) => {
+      <nav aria-label="Navegação mobile" className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-black/90 backdrop-blur-md lg:hidden">
+        <div className={`grid ${isOwner ? "grid-cols-4" : "grid-cols-3"}`}>
+          {mobilePrimaryItems.map((item) => {
             const Icon = item.icon;
-            const active = pathname.startsWith(item.href);
+            const active = pathname.startsWith(item.href) && !moreOpen;
             const label = isBarber && item.barberLabel ? item.barberLabel : item.label;
-            const compact = visibleNavItems.length > 3;
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                onClick={() => setMoreOpen(false)}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex min-h-[60px] flex-col items-center justify-center gap-1 px-0.5 font-semibold transition ${
-                  compact ? "text-[9px] sm:text-[11px]" : "text-[11px]"
-                } ${
+                className={`relative flex min-h-[60px] flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold transition ${
                   active ? "text-[#f2b632]" : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
                 {active && (
-                  <span
-                    className={`absolute top-0 h-0.5 rounded-full bg-[#f2b632] ${
-                      compact ? "w-7" : "w-10"
-                    }`}
-                  />
+                  <span className="absolute top-0 h-0.5 w-10 rounded-full bg-[#f2b632]" />
                 )}
-                <Icon
-                  className={compact ? "h-4 w-4 sm:h-5 sm:w-5" : "h-5 w-5"}
-                  aria-hidden="true"
-                />
+                <Icon className="h-5 w-5" aria-hidden="true" />
                 <span className="max-w-full truncate">{label}</span>
               </Link>
             );
           })}
+
+          {isOwner && (
+            <button
+              type="button"
+              onClick={() => setMoreOpen((prev) => !prev)}
+              aria-expanded={moreOpen}
+              aria-haspopup="dialog"
+              className={`relative flex min-h-[60px] flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold transition ${
+                isMoreRouteActive || moreOpen
+                  ? "text-[#f2b632]"
+                  : "text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              {(isMoreRouteActive || moreOpen) && (
+                <span className="absolute top-0 h-0.5 w-10 rounded-full bg-[#f2b632]" />
+              )}
+              <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+              <span className="max-w-full truncate">Mais</span>
+            </button>
+          )}
         </div>
       </nav>
     </div>

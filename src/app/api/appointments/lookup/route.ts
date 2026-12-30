@@ -2,9 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { lookupAppointmentsSchema } from "@/lib/validators";
 import { canClientCancelAppointment } from "@/domain/cancellation";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
   try {
+    const ip = getClientIp(request);
+    const limit = checkRateLimit(`appointments-lookup:${ip}`, 20, 5 * 60 * 1000);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: "Muitas consultas em pouco tempo. Aguarde alguns instantes." },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
+      );
+    }
+
     const body = await request.json();
     const parsed = lookupAppointmentsSchema.safeParse(body);
 

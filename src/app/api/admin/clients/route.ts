@@ -24,8 +24,16 @@ export async function GET() {
   }
 
   try {
+    const isAdmin = session.role === "ADMIN";
     const [registeredClients, appointments, customerNotes, rewards] = await Promise.all([
       prisma.client.findMany({
+        where: isAdmin
+          ? undefined
+          : {
+              appointments: {
+                some: { barberId: session.barberId },
+              },
+            },
         select: {
           id: true,
           name: true,
@@ -35,6 +43,7 @@ export async function GET() {
         },
       }),
       prisma.appointment.findMany({
+        where: isAdmin ? undefined : { barberId: session.barberId },
         select: {
           clientId: true,
           clientName: true,
@@ -48,9 +57,11 @@ export async function GET() {
         orderBy: { startAt: "desc" },
       }),
       prisma.customerNote.findMany(),
-      prisma.loyaltyReward.findMany({
-        orderBy: [{ sortOrder: "asc" }, { pointsCost: "asc" }],
-      }),
+      isAdmin
+        ? prisma.loyaltyReward.findMany({
+            orderBy: [{ sortOrder: "asc" }, { pointsCost: "asc" }],
+          })
+        : Promise.resolve([]),
     ]);
 
     const now = new Date();
@@ -150,7 +161,11 @@ export async function GET() {
         return a.name.localeCompare(b.name, "pt-BR");
       });
 
-    return NextResponse.json({ clients, rewards });
+    return NextResponse.json({
+      clients,
+      rewards: isAdmin ? rewards : [],
+      currentRole: session.role,
+    });
   } catch (error) {
     console.error("GET /api/admin/clients error:", error);
     return NextResponse.json({ error: "Erro ao carregar clientes." }, { status: 500 });

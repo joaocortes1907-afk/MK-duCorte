@@ -12,6 +12,7 @@ import {
 } from "@/lib/timezone";
 import { generateBookingCode } from "@/lib/booking-code";
 import { getClientSession } from "@/lib/client-auth";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 class BookingError extends Error {
   constructor(
@@ -24,6 +25,15 @@ class BookingError extends Error {
 
 export async function POST(request: NextRequest) {
   try {
+    const ip = getClientIp(request);
+    const limit = checkRateLimit(`appointments-create:${ip}`, 10, 15 * 60 * 1000);
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: "Muitas tentativas de agendamento. Tente novamente em alguns minutos." },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
+      );
+    }
+
     const body = await request.json();
     const parsed = createPublicAppointmentSchema.safeParse(body);
 
@@ -147,7 +157,7 @@ export async function POST(request: NextRequest) {
         const activeBarbers = await tx.barber.findMany({
           where: { isActive: true },
           orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-          select: { id: true, name: true },
+          select: { id: true, name: true, sortOrder: true },
         });
 
         if (activeBarbers.length === 0) {
@@ -155,7 +165,7 @@ export async function POST(request: NextRequest) {
         }
 
         const activeBarberIds = activeBarbers.map((b) => b.id);
-        const [allAppointments, allBlocks] = await Promise.all([
+        const [allAppointments, allBlocks, dailyCounts] = await Promise.all([
           tx.appointment.findMany({
             where: {
               barberId: { in: activeBarberIds },
@@ -172,6 +182,15 @@ export async function POST(request: NextRequest) {
               endAt: { gt: dayStart },
             },
             select: { barberId: true, startAt: true, endAt: true },
+          }),
+          tx.appointment.groupBy({
+            by: ["barberId"],
+            where: {
+              barberId: { in: activeBarberIds },
+              startAt: { gte: dayStart, lt: dayEnd },
+              status: { in: ["CONFIRMED", "IN_CHAIR", "COMPLETED"] },
+            },
+            _count: { _all: true },
           }),
         ]);
 
@@ -193,7 +212,18 @@ export async function POST(request: NextRequest) {
           );
         }
 
-        for (const barber of activeBarbers) {
+        const dailyLoadByBarber = new Map(
+          dailyCounts.map((entry) => [entry.barberId, entry._count._all])
+        );
+
+        const sortedBarbers = [...activeBarbers].sort((a, b) => {
+          const loadA = dailyLoadByBarber.get(a.id) ?? 0;
+          const loadB = dailyLoadByBarber.get(b.id) ?? 0;
+          if (loadA !== loadB) return loadA - loadB;
+          return a.sortOrder - b.sortOrder;
+        });
+
+        for (const barber of sortedBarbers) {
           const barberAppointments = allAppointments.filter((a) => a.barberId === barber.id);
           const barberBlocks = allBlocks.filter((tb) => tb.barberId === barber.id);
           const hasConflict = hasScheduleConflict(
@@ -202,7 +232,7 @@ export async function POST(request: NextRequest) {
             barberBlocks
           );
           if (!hasConflict) {
-            selectedBarber = barber;
+            selectedBarber = { id: barber.id, name: barber.name };
             break;
           }
         }

@@ -221,12 +221,33 @@ export function ClientProfileClient() {
     }
   };
 
-  const loyaltyCycleGoal = 100;
-  const loyaltyRemainder = client ? client.loyaltyPoints % loyaltyCycleGoal : 0;
-  const loyaltyProgressPct =
-    client && client.loyaltyPoints > 0 && loyaltyRemainder === 0
-      ? 100
-      : Math.min(100, Math.round((loyaltyRemainder / loyaltyCycleGoal) * 100));
+  const sortedRewards = [...rewards].sort((a, b) => a.pointsCost - b.pointsCost);
+  const nextReward = client
+    ? sortedRewards.find((reward) => client.loyaltyPoints < reward.pointsCost) ?? null
+    : null;
+
+  let loyaltyProgressPct = 0;
+  let loyaltyProgressLabel = "Progresso do ciclo atual";
+
+  if (client) {
+    if (nextReward) {
+      loyaltyProgressPct =
+        nextReward.pointsCost > 0
+          ? Math.min(100, Math.round((client.loyaltyPoints / nextReward.pointsCost) * 100))
+          : 100;
+      loyaltyProgressLabel = `Faltam ${nextReward.pointsCost - client.loyaltyPoints} pts para ${nextReward.name} (${nextReward.pointsCost} pts)`;
+    } else if (sortedRewards.length > 0) {
+      loyaltyProgressPct = 100;
+      loyaltyProgressLabel = "Prêmio disponível! Peça o resgate no seu próximo atendimento.";
+    } else {
+      const loyaltyCycleGoal = 100;
+      const loyaltyRemainder = client.loyaltyPoints % loyaltyCycleGoal;
+      loyaltyProgressPct =
+        client.loyaltyPoints > 0 && loyaltyRemainder === 0
+          ? 100
+          : Math.min(100, Math.round((loyaltyRemainder / loyaltyCycleGoal) * 100));
+    }
+  }
 
   return (
     <div className="mk-app relative z-10 min-h-screen bg-transparent pb-16">
@@ -407,6 +428,13 @@ export function ClientProfileClient() {
                     className="w-full min-h-[46px] rounded-xl border border-[#242428] bg-[#18181B] px-3.5 text-sm text-white placeholder:text-zinc-500 focus:border-white focus:outline-none"
                   />
                 </div>
+                <p className="text-[11px] leading-relaxed text-zinc-400">
+                  Ao criar sua conta, você concorda com nossa{" "}
+                  <Link href="/privacidade" className="underline text-[#f2b632]">
+                    Política de Privacidade (LGPD)
+                  </Link>
+                  .
+                </p>
                 <button
                   type="submit"
                   disabled={authSubmitting}
@@ -466,9 +494,9 @@ export function ClientProfileClient() {
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] text-zinc-300 tabular-nums">
-                  <span>Progresso do ciclo atual</span>
-                  <span className="font-bold text-[#f2b632]">{loyaltyProgressPct}%</span>
+                <div className="flex items-center justify-between gap-2 text-[11px] text-zinc-300 tabular-nums">
+                  <span>{loyaltyProgressLabel}</span>
+                  <span className="shrink-0 font-bold text-[#f2b632]">{loyaltyProgressPct}%</span>
                 </div>
                 <div className="h-2.5 w-full overflow-hidden rounded-full bg-black/80 border border-white/10">
                   <div

@@ -26,6 +26,7 @@ import {
   User,
   ShoppingBag,
   Minus,
+  Star,
 } from "lucide-react";
 import {
   CANCEL_REASONS,
@@ -1202,18 +1203,46 @@ export function AgendaClient({ initialDate }: { initialDate: string }) {
                   </>
                 )}
 
-                <a
-                  href={buildWhatsAppUrl(
-                    appt.clientPhone,
-                    `Olá ${appt.clientName}, aqui é da Barbearia MK duCorte sobre seu horário de ${formatShopDateBR(appt.startAt)} às ${formatShopTimeBR(appt.startAt)}.`
-                  )}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="ml-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#242428] bg-[#18181B] px-3 text-xs font-semibold text-zinc-300 transition hover:border-[#22C55E]/50 hover:text-[#22C55E]"
-                >
-                  <MessageCircle className="h-3.5 w-3.5" />
-                  WhatsApp
-                </a>
+                {appt.status === "CONFIRMED" ? (
+                  <a
+                    href={buildWhatsAppUrl(
+                      appt.clientPhone,
+                      `Fala ${appt.clientName}! Passando pra confirmar seu horário ${formatShopDateBR(appt.startAt)} às ${formatShopTimeBR(appt.startAt)}${appt.barberName ? ` com ${appt.barberName}` : ""} na Barbearia MK duCorte. Tudo certo?`
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="ml-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#22C55E]/40 bg-[#22C55E]/15 px-3.5 text-xs font-bold text-[#22C55E] transition hover:bg-[#22C55E]/25"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    Confirmar
+                  </a>
+                ) : appt.status === "COMPLETED" ? (
+                  <a
+                    href={buildWhatsAppUrl(
+                      appt.clientPhone,
+                      `Valeu pela preferência, ${appt.clientName}! Se curtiu o atendimento${appt.barberName ? ` com ${appt.barberName}` : ""} na MK duCorte, avalia a gente em 10 segundos: https://mk-ducorte12.vercel.app/meus-agendamentos`
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="ml-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#f2b632]/35 bg-[#f2b632]/10 px-3.5 text-xs font-semibold text-[#f2b632] transition hover:bg-[#f2b632]/20"
+                  >
+                    <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                    Pedir avaliação
+                  </a>
+                ) : (
+                  <a
+                    href={buildWhatsAppUrl(
+                      appt.clientPhone,
+                      `Olá ${appt.clientName}, aqui é da Barbearia MK duCorte sobre seu horário de ${formatShopDateBR(appt.startAt)} às ${formatShopTimeBR(appt.startAt)}.`
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="ml-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#242428] bg-[#18181B] px-3 text-xs font-semibold text-zinc-300 transition hover:border-[#22C55E]/50 hover:text-[#22C55E]"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    WhatsApp
+                  </a>
+                )}
               </div>
             </article>
           ))}

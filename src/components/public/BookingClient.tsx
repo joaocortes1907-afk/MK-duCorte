@@ -19,6 +19,8 @@ import {
   AlertTriangle,
   MessageCircle,
   CalendarCheck,
+  CalendarPlus,
+  Copy,
   Loader2,
   User,
   MoreVertical,
@@ -253,7 +255,21 @@ export function BookingClient({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<ConfirmedBooking | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [showIntro, setShowIntro] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("mk_intro_seen") === "1") {
+        setShowIntro(false);
+      } else {
+        sessionStorage.setItem("mk_intro_seen", "1");
+      }
+    } catch {
+      // ignore sessionStorage restrictions
+    }
+  }, []);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -460,6 +476,7 @@ export function BookingClient({
 
   const resetFlow = () => {
     setConfirmed(null);
+    setCopiedCode(false);
     setSelectedIds([]);
     setSelectedBarberId("ANY");
     setSelectedTime(null);
@@ -467,6 +484,95 @@ export function BookingClient({
     setClientPhone(initialClient?.phone ? formatBrPhone(initialClient.phone) : "");
     setSubmitError(null);
     setStep(1);
+  };
+
+  const copyTimeoutRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimeoutRef.current) {
+        window.clearTimeout(copyTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopyBookingCode = async () => {
+    if (!confirmed) return;
+    try {
+      await navigator.clipboard.writeText(confirmed.bookingCode);
+      setCopiedCode(true);
+      if (copyTimeoutRef.current) {
+        window.clearTimeout(copyTimeoutRef.current);
+      }
+      copyTimeoutRef.current = window.setTimeout(() => {
+        setCopiedCode(false);
+      }, 2000);
+    } catch {
+      // ignore clipboard permission errors
+    }
+  };
+
+  const handleDownloadIcs = () => {
+    if (!confirmed) return;
+    const formatIcsUtc = (iso: string) => {
+      const d = new Date(iso);
+      const pad = (n: number) => String(n).padStart(2, "0");
+      return (
+        d.getUTCFullYear().toString() +
+        pad(d.getUTCMonth() + 1) +
+        pad(d.getUTCDate()) +
+        "T" +
+        pad(d.getUTCHours()) +
+        pad(d.getUTCMinutes()) +
+        pad(d.getUTCSeconds()) +
+        "Z"
+      );
+    };
+    const escapeIcs = (str: string) =>
+      str
+        .replace(/\\/g, "\\\\")
+        .replace(/\r?\n/g, "\\n")
+        .replace(/,/g, "\\,")
+        .replace(/;/g, "\\;");
+
+    const servicesList = confirmed.services.map((s) => s.serviceName).join(", ");
+    const summary = escapeIcs(`MK duCorte — ${servicesList}`);
+    const location = escapeIcs("Quadra ARSO 121, Avenida LO 27, 20 - Palmas/TO");
+    const descriptionParts = [
+      `Código: ${confirmed.bookingCode}`,
+      confirmedBarberName ? `Profissional: ${confirmedBarberName}` : null,
+      `Serviços: ${servicesList}`,
+      `Total: ${formatCurrencyBRL(confirmed.totalCents)} (${formatDurationMin(confirmed.totalDurationMin)})`,
+    ].filter(Boolean);
+    const description = escapeIcs(descriptionParts.join("\n"));
+
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Barbearia MK duCorte//Agendamento Online//PT-BR",
+      "CALSCALE:GREGORIAN",
+      "METHOD:PUBLISH",
+      "BEGIN:VEVENT",
+      `UID:${confirmed.bookingCode}@mkducorte`,
+      `DTSTAMP:${formatIcsUtc(new Date().toISOString())}`,
+      `DTSTART:${formatIcsUtc(confirmed.startAt)}`,
+      `DTEND:${formatIcsUtc(confirmed.endAt)}`,
+      `SUMMARY:${summary}`,
+      `DESCRIPTION:${description}`,
+      `LOCATION:${location}`,
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `mk-ducorte-${confirmed.bookingCode.toLowerCase()}.ics`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
   };
 
   const selectedBarberLabel =
@@ -494,10 +600,12 @@ export function BookingClient({
         </a>
 
         {/* Abertura */}
-        <div className="mk-intro" aria-hidden="true">
-          <img src="/logo-mk.jpg" alt="" />
-          <span />
-        </div>
+        {showIntro && (
+          <div className="mk-intro" aria-hidden="true">
+            <img src="/logo-mk.jpg" alt="" />
+            <span />
+          </div>
+        )}
 
         {/* Navegação */}
         <header className="mk-nav" data-scrolled={scrolled || mobileMenuOpen}>
@@ -595,20 +703,27 @@ export function BookingClient({
           </div>
 
           <div className="mk-hero-content">
-            <p className="mk-eyebrow mk-fade" style={{ animationDelay: "1.1s" }}>
+            <p className="mk-eyebrow mk-fade" style={{ animationDelay: showIntro ? "1.1s" : "0s" }}>
               <span className={`mk-dot ${isClosed ? "is-closed" : ""}`} aria-hidden="true" />
               {isClosed ? "Fechado por imprevisto" : "Aberto para agendamentos"} · Palmas/TO
             </p>
             <h1>
               {["Mais que um corte.", "É a sua identidade."].map((line, idx) => (
                 <span key={line} className="mk-line">
-                  <span style={{ animationDelay: `${1.15 + idx * 0.16}s` }}>
+                  <span
+                    style={{
+                      animationDelay: showIntro ? `${1.15 + idx * 0.16}s` : `${idx * 0.08}s`,
+                    }}
+                  >
                     {idx === 1 ? <em>{line}</em> : `${line} `}
                   </span>
                 </span>
               ))}
             </h1>
-            <div className="mk-hero-foot mk-fade" style={{ animationDelay: "1.6s" }}>
+            <div
+              className="mk-hero-foot mk-fade"
+              style={{ animationDelay: showIntro ? "1.6s" : "0.18s" }}
+            >
               <p>
                 Corte, barba, sobrancelha, luzes, nevou e pigmentação. Escolha o serviço, o dia e o
                 horário sem precisar mandar mensagem.
@@ -796,6 +911,22 @@ export function BookingClient({
                 >
                   <MessageCircle className="mk-ico" aria-hidden="true" /> Falar no WhatsApp
                 </a>
+                <button type="button" onClick={handleCopyBookingCode} className="mk-btn">
+                  {copiedCode ? (
+                    <>
+                      <Check className="mk-ico" aria-hidden="true" /> Copiado!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="mk-ico" aria-hidden="true" /> Copiar código (
+                      {confirmed.bookingCode})
+                    </>
+                  )}
+                </button>
+                <button type="button" onClick={handleDownloadIcs} className="mk-btn">
+                  <CalendarPlus className="mk-ico" aria-hidden="true" /> Adicionar ao Calendário
+                  (.ics)
+                </button>
                 <Link href="/meus-agendamentos" className="mk-btn">
                   <CalendarCheck className="mk-ico" aria-hidden="true" /> Ver Meus Agendamentos
                 </Link>
@@ -1322,7 +1453,7 @@ export function BookingClient({
             <a href={shop.mapsUrl} target="_blank" rel="noreferrer">
               Google Maps
             </a>
-            <Link href="/admin">Painel do Barbeiro</Link>
+            <Link href="/privacidade">Privacidade (LGPD)</Link>
           </div>
           <small>© {todayDateStr.slice(0, 4)} Barbearia MK duCorte · Palmas/TO</small>
         </footer>
