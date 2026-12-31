@@ -1433,10 +1433,20 @@ export function BookingClient({
           <Reveal delay={150} className="mk-map">
             <iframe
               title="Mapa da Barbearia MK duCorte"
-              src={`https://www.google.com/maps?q=${shopCoords}&z=17&output=embed`}
+              src={`https://maps.google.com/maps?q=loc:${shopCoords}&ll=${shopCoords}&z=17&t=m&ie=UTF8&iwloc=B&output=embed`}
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
             />
+            <a
+              href={officialMapsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="mk-map-badge"
+            >
+              <MapPin className="mk-ico" aria-hidden="true" />
+              <span>MK duCorte · Abrir pin exato no Maps</span>
+              <ArrowUpRight className="mk-ico" aria-hidden="true" />
+            </a>
           </Reveal>
         </section>
         </main>
