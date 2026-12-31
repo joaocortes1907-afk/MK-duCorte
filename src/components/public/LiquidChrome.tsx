@@ -77,7 +77,7 @@ export function LiquidChrome() {
       alpha: true,
       depth: false,
       stencil: false,
-      preserveDrawingBuffer: false,
+      preserveDrawingBuffer: true,
       powerPreference: "low-power",
     });
     if (!gl) return;
@@ -115,6 +115,8 @@ export function LiquidChrome() {
     let targets: RenderTarget[] = [];
     let gw = 1;
     let gh = 1;
+    let lastBoxW = 0;
+    let lastBoxH = 0;
     let time = Math.random() * 40;
     let pres = still ? 1 : 0;
     let lastRender = 0;
@@ -291,10 +293,17 @@ export function LiquidChrome() {
       wake();
     };
 
-    const resize = () => {
+    const resize = (force = false) => {
       if (contextLost || !chrome) return;
       const w = box.clientWidth || 1;
       const h = box.clientHeight || 1;
+      // No mobile, a barra de endereço some/aparece durante o scroll mudando só a altura (~50-120px).
+      // Ignorar essas micro-mudanças evita limpar o canvas WebGL e causar "apagadas" na tela!
+      if (!force && lastBoxW === w && Math.abs(h - lastBoxH) < 150) {
+        return;
+      }
+      lastBoxW = w;
+      lastBoxH = h;
       const r = Math.min(window.devicePixelRatio || 1, maxDpr, Math.sqrt(maxPixels / (w * h)));
       cv.width = Math.max(1, Math.round(w * r));
       cv.height = Math.max(1, Math.round(h * r));
@@ -321,6 +330,9 @@ export function LiquidChrome() {
       }
       if (t1 && t2) {
         targets = [t1, t2];
+        // Redesenha imediatamente no mesmo frame para nunca piscar preto após resize
+        lastRender = 0;
+        renderOnce(performance.now());
       }
     };
 
@@ -402,7 +414,7 @@ export function LiquidChrome() {
     const onContextRestored = () => {
       contextLost = false;
       if (initPipeline()) {
-        resize();
+        resize(true);
         wake();
       }
     };
@@ -417,7 +429,8 @@ export function LiquidChrome() {
     cv.addEventListener("webglcontextlost", onContextLost);
     cv.addEventListener("webglcontextrestored", onContextRestored);
 
-    const ro = new ResizeObserver(resize);
+    const onResize = () => resize(false);
+    const ro = new ResizeObserver(onResize);
     ro.observe(box);
 
     const io = new IntersectionObserver((entries) => {
@@ -431,7 +444,7 @@ export function LiquidChrome() {
     });
     io.observe(box);
 
-    resize();
+    resize(true);
     wake();
 
     return () => {
