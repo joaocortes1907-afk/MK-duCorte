@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 const HEAD = `#version 300 es
-precision highp float;
+precision mediump float;
 uniform sampler2D uState;uniform vec2 uSize;out vec4 o;
 `;
 
@@ -15,14 +15,20 @@ const SIM =
   `uniform vec4 uStroke;uniform vec2 uImpulse;
 void main(){vec2 t=1./uSize,uv=gl_FragCoord.xy*t,s=texture(uState,uv).rg;
 vec2 a=texture(uState,uv-vec2(t.x,0)).rg+texture(uState,uv+vec2(t.x,0)).rg+texture(uState,uv-vec2(0,t.y)).rg+texture(uState,uv+vec2(0,t.y)).rg-4.*s;
-float n=(s.r+(s.r-s.g)*.982+.3*a.r+.08*(a.r-a.g))*.998;
+float n=(s.r+(s.r-s.g)*.975+.28*a.r+.07*(a.r-a.g))*.994;
 vec2 p=gl_FragCoord.xy-uStroke.xy,b=uStroke.zw-uStroke.xy;
 float d=length(p-b*clamp(dot(p,b)/max(dot(b,b),1e-4),0.,1.))/uImpulse.y;
 o=vec4(n+uImpulse.x*exp(-d*d),s.r,0,1);}`;
 
-const CHROME =
-  HEAD +
-  `uniform float uTime,uPresence;uniform vec2 uShift;
+function buildChromeShader(lowPower: boolean): string {
+  const iters = lowPower ? 3 : 4;
+  const sampleBlock = lowPower
+    ? `vec3 l=shade(s,v,.12+length(sw)*.15);`
+    : `vec3 l=(shade(s-sw*.25,v,.11+length(sw)*.15)+shade(s+sw*.25,v,.11+length(sw)*.15))*.5;`;
+
+  return (
+    HEAD +
+    `uniform float uTime,uPresence;uniform vec2 uShift;
 float lamp(vec2 p,vec2 c,vec2 s,float soft){vec2 g=s+soft,q=(p-c)/g;q*=q;float d=sqrt(sqrt(dot(q,q))),e=soft/min(g.x,g.y);
 return (1.-smoothstep(1.-e,1.+e,d))*(1.-.45*d*d)*s.x*s.y/(g.x*g.y);}
 vec3 studio(vec3 r,float blur){vec2 p=r.xy/max(r.z+1.,.05);p+=uShift*smoothstep(.3,1.,length(p));
@@ -36,7 +42,7 @@ return c+mix(.45,1.8,smoothstep(.2,.8,.5+.5*sin(atan(d.y,d.x)*3.+.6)))*smoothste
 vec3 shade(vec2 s,vec3 v,float blur){float st=length(s);s*=3.*tanh(st/3.)/max(st,1e-6);
 vec3 n=normalize(vec3(-s,1));return studio(reflect(v,n),blur)*(.92+.08*pow(1.-clamp(dot(n,-v),0.,1.),5.));}
 void main(){vec2 f=gl_FragCoord.xy;float unit=min(uSize.x,uSize.y);vec2 uv=(2.*f-uSize)/unit,p=uv,X=vec2(1,0),Y=vec2(0,1);
-for(float i=1.;i<=4.;i++){float a=.3*uPresence/i,so=exp(.3-.3*i),x=i*3.*p.y+uTime;p.x+=a*cos(x);X-=a*sin(x)*i*3.*so*Y;
+for(float i=1.;i<=${iters}.;i++){float a=.3*uPresence/i,so=exp(.3-.3*i),x=i*3.*p.y+uTime;p.x+=a*cos(x);X-=a*sin(x)*i*3.*so*Y;
 float y=i*3.*p.x+uTime;p.y+=a*cos(y);Y-=a*sin(y)*i*3.*so*X;}
 float ph=uTime-p.x-p.y,k=5./3.;vec2 g=-(X+Y);float den=max(length(g),1e-3);vec2 ac=g/den;
 float sn=sin(ph),cs=cos(ph),th=tanh(k*sn),bev=(1.-th*th)/tanh(k),wt=uPresence*smoothstep(3.,9.,3.14159*unit/den);
@@ -45,10 +51,12 @@ vec2 rip=vec2(texture(uState,q+vec2(t.x,0)).r-texture(uState,q-vec2(t.x,0)).r,te
 vec2 s=k*cs*bev*wt*ac+rip;
 vec2 sw=-k*bev*(sn+2.*k*cs*cs*th)*wt*den*2./unit*ac,dx=dFdx(s),dy=dFdy(s),cr=dot(dx,dx)>dot(dy,dy)?dx:dy;
 if(dot(cr,cr)>dot(sw,sw))sw=cr;
-vec3 v=normalize(vec3(uv*.08,-1)),l=vec3(0);
-for(float j=-.375;j<.4;j+=.25)l+=shade(s+sw*j,v,.105+length(sw)*.15);
-l*=.25;vec3 c=pow(clamp(l*(2.51*l+.03)/(l*(2.43*l+.59)+.14),0.,1.),vec3(1./2.2));
-float al=smoothstep(0.,.1,length(s));o=vec4(c*al,al);}`;
+vec3 v=normalize(vec3(uv*.08,-1));
+${sampleBlock}
+vec3 c=pow(clamp(l*(2.51*l+.03)/(l*(2.43*l+.59)+.14),0.,1.),vec3(1./2.2));
+float al=smoothstep(0.,.1,length(s));o=vec4(c*al,al);}`
+  );
+}
 
 interface RenderTarget {
   t: WebGLTexture | null;
@@ -64,11 +72,31 @@ export function LiquidChrome() {
     const cv = canvasRef.current;
     if (!box || !cv) return;
 
-    const gl = cv.getContext("webgl2", { antialias: false });
+    const gl = cv.getContext("webgl2", {
+      antialias: false,
+      alpha: true,
+      depth: false,
+      stencil: false,
+      preserveDrawingBuffer: false,
+      powerPreference: "low-power",
+    });
     if (!gl) return;
+
+    // Detecta mobile ou PC mais modesto para ajustar resolução, FPS e complexidade do shader
+    const isCoarse = window.matchMedia("(pointer: coarse)").matches;
+    const lowCores =
+      typeof navigator.hardwareConcurrency === "number" && navigator.hardwareConcurrency <= 4;
+    const lowMem =
+      typeof (navigator as Navigator & { deviceMemory?: number }).deviceMemory === "number" &&
+      ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4;
+    const lowPower = isCoarse || lowCores || lowMem || window.innerWidth <= 900;
 
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const speedFactor = still ? 0.12 : 0.2;
+    const frameIntervalMs = lowPower ? 1000 / 30 : 1000 / 45;
+    const maxPixels = lowPower ? 380_000 : 850_000;
+    const maxDpr = lowPower ? 0.85 : 1.25;
+    const maxGrid = lowPower ? 128 : 224;
 
     let chrome: WebGLProgram | null = null;
     let sim: WebGLProgram | null = null;
@@ -89,8 +117,8 @@ export function LiquidChrome() {
     let gh = 1;
     let time = Math.random() * 40;
     let pres = still ? 1 : 0;
-    let last = 0;
-    let acc = 0;
+    let lastRender = 0;
+    let lastInteract = 0;
     let raf = 0;
     let seen = true;
     let hidden = document.hidden;
@@ -174,7 +202,7 @@ export function LiquidChrome() {
     };
 
     const initPipeline = (): boolean => {
-      chrome = compileProgram(CHROME);
+      chrome = compileProgram(buildChromeShader(lowPower));
       if (!chrome) return false;
       chromeLocs = {
         uSize: gl.getUniformLocation(chrome, "uSize"),
@@ -209,31 +237,33 @@ export function LiquidChrome() {
       if (disposed || contextLost || !box.isConnected || !chrome || !chromeLocs || targets.length < 2) {
         return;
       }
-      const dt = Math.min(0.05, Math.max(0, (now - last) / 1000 || 0.016));
-      last = now;
+      const elapsed = now - lastRender;
+      if (lastRender > 0 && elapsed < frameIntervalMs) {
+        return;
+      }
+      const dt = Math.min(0.05, Math.max(0.008, elapsed / 1000 || 0.025));
+      lastRender = now;
+
       time += dt * speedFactor;
       pres = Math.min(1, pres + dt / 1.8);
       sx += (tx - sx) * Math.min(1, dt * 5);
       sy += (ty - sy) * Math.min(1, dt * 5);
 
-      if (sim && simLocs) {
-        acc += dt;
-        for (let n = 0; acc >= 1 / 120 && n < 4; n++, acc -= 1 / 120) {
-          gl.useProgram(sim);
-          gl.uniform2f(simLocs.uSize, gw, gh);
-          if (stroke) {
-            gl.uniform4f(simLocs.uStroke, stroke[0], stroke[1], stroke[2], stroke[3]);
-            gl.uniform2f(simLocs.uImpulse, stroke[4], stroke[5]);
-          } else {
-            gl.uniform4f(simLocs.uStroke, 0, 0, 0, 0);
-            gl.uniform2f(simLocs.uImpulse, 0, 1);
-          }
-          stroke = null;
-          gl.bindTexture(gl.TEXTURE_2D, targets[0].t);
-          draw(sim, targets[1].b, gw, gh);
-          targets.reverse();
+      // Só roda a simulação fluida enquanto houver ondas ativas (até 3.5s após mouse/touch)
+      if (sim && simLocs && (stroke || now - lastInteract < 3500)) {
+        gl.useProgram(sim);
+        gl.uniform2f(simLocs.uSize, gw, gh);
+        if (stroke) {
+          gl.uniform4f(simLocs.uStroke, stroke[0], stroke[1], stroke[2], stroke[3]);
+          gl.uniform2f(simLocs.uImpulse, stroke[4], stroke[5]);
+        } else {
+          gl.uniform4f(simLocs.uStroke, 0, 0, 0, 0);
+          gl.uniform2f(simLocs.uImpulse, 0, 1);
         }
-        acc %= 1 / 120;
+        stroke = null;
+        gl.bindTexture(gl.TEXTURE_2D, targets[0].t);
+        draw(sim, targets[1].b, gw, gh);
+        targets.reverse();
       }
 
       gl.useProgram(chrome);
@@ -265,18 +295,18 @@ export function LiquidChrome() {
       if (contextLost || !chrome) return;
       const w = box.clientWidth || 1;
       const h = box.clientHeight || 1;
-      const r = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(2.4e6 / (w * h)));
-      cv.width = Math.round(w * r);
-      cv.height = Math.round(h * r);
+      const r = Math.min(window.devicePixelRatio || 1, maxDpr, Math.sqrt(maxPixels / (w * h)));
+      cv.width = Math.max(1, Math.round(w * r));
+      cv.height = Math.max(1, Math.round(h * r));
       disposeTargets();
-      gw = Math.max(16, Math.min(512, Math.round(w / 4)));
-      gh = Math.max(16, Math.min(512, Math.round(h / 4)));
+      const div = lowPower ? 7 : 5;
+      gw = Math.max(16, Math.min(maxGrid, Math.round(w / div)));
+      gh = Math.max(16, Math.min(maxGrid, Math.round(h / div)));
 
       const useFloat = Boolean(sim);
       let t1 = createTarget(useFloat);
       let t2 = t1 ? createTarget(useFloat) : null;
       if ((!t1 || !t2) && useFloat) {
-        // Fallback: desativa simulação float se FBO não for suportado pela GPU
         if (t1) {
           if (t1.t) gl.deleteTexture(t1.t);
           if (t1.b) gl.deleteFramebuffer(t1.b);
@@ -305,19 +335,20 @@ export function LiquidChrome() {
         ty = 0;
         return;
       }
+      lastInteract = performance.now();
       tx = (x * 2 - 1) * 0.35;
       ty = (y * 2 - 1) * 0.28;
       const a = x * gw;
       const b = y * gh;
       if (down) {
-        stroke = [a, b, a, b, -1.6, 6];
+        stroke = [a, b, a, b, -1.5, 5];
       } else if (prev) {
         stroke = [
           prev[0],
           prev[1],
           a,
           b,
-          -Math.min(0.45, 0.04 + Math.hypot(a - prev[0], b - prev[1]) * 0.045),
+          -Math.min(0.42, 0.04 + Math.hypot(a - prev[0], b - prev[1]) * 0.045),
           4,
         ];
       }
@@ -356,7 +387,7 @@ export function LiquidChrome() {
         window.cancelAnimationFrame(raf);
         raf = 0;
       } else if (!hidden) {
-        last = performance.now();
+        lastRender = performance.now();
         wake();
       }
     };
@@ -426,7 +457,7 @@ export function LiquidChrome() {
   return (
     <div ref={boxRef} className="lc" aria-hidden="true">
       <canvas ref={canvasRef} />
-      <img src="/logo-mk-bg.jpg" alt="" className="lc-logo" />
+      <img src="/logo-mk-bg.png" alt="" className="lc-logo" />
     </div>
   );
 }

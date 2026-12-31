@@ -179,11 +179,10 @@
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: min(72vw, 540px);
+  width: min(54vw, 390px);
   height: auto;
   object-fit: contain;
-  mix-blend-mode: screen;
-  opacity: 0.18;
+  opacity: 0.15;
   user-select: none;
   pointer-events: none;
   z-index: 1;
@@ -603,6 +602,8 @@
   margin: 0 auto;
   padding: clamp(5rem, 11vw, 10rem) clamp(1rem, 4vw, 3rem) 0;
   scroll-margin-top: 2rem;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
 }
 .mk-reveal {
   opacity: 0;
@@ -661,8 +662,7 @@
   gap: 1.25rem;
   padding: 1.35rem 1.5rem;
   border-radius: var(--r);
-  background: rgba(12, 12, 14, 0.88);
-  backdrop-filter: blur(12px);
+  background: rgba(12, 12, 14, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-left: 4px solid var(--destaque);
   text-align: left;
@@ -779,12 +779,11 @@
   overflow: hidden;
   margin-top: 3rem;
   max-width: 860px;
-  background: rgba(12, 12, 14, 0.88);
-  backdrop-filter: blur(12px);
+  background: rgba(12, 12, 14, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: var(--r);
   padding: clamp(1.1rem, 4vw, 2.5rem);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
 }
 .mk-panel::before {
   content: "";
@@ -1370,6 +1369,16 @@
 }
 
 @media (max-width: 800px) {
+  .mk-nav[data-scrolled="true"] {
+    background: rgba(0, 0, 0, 0.94);
+    backdrop-filter: none;
+  }
+  .mk .mk-btn-solid::before,
+  .mk-panel::before,
+  .mk-app .mk-card-beam::before {
+    animation: none;
+    display: none;
+  }
   .mk-hide-sm {
     display: none;
   }
@@ -1444,10 +1453,9 @@
   .mk-app .mk-card-glass {
     position: relative;
     overflow: hidden;
-    background: rgba(12, 12, 14, 0.86);
-    backdrop-filter: blur(12px);
+    background: rgba(12, 12, 14, 0.92);
     border-color: rgba(255, 255, 255, 0.13);
-    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
   }
   .mk-app .mk-card-beam::before {
     content: "";
