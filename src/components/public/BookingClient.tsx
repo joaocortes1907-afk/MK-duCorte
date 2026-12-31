@@ -537,7 +537,7 @@ export function BookingClient({
 
     const servicesList = confirmed.services.map((s) => s.serviceName).join(", ");
     const summary = escapeIcs(`MK duCorte — ${servicesList}`);
-    const location = escapeIcs("Quadra ARSO 121, Avenida LO 27, 20 - Palmas/TO");
+    const location = escapeIcs(`${shop.address} — https://maps.app.goo.gl/Videe1BRpgifhCYG9`);
     const descriptionParts = [
       `Código: ${confirmed.bookingCode}`,
       confirmedBarberName ? `Profissional: ${confirmedBarberName}` : null,
@@ -588,8 +588,9 @@ export function BookingClient({
     shop.phone,
     "Olá! Gostaria de falar com a Barbearia MK duCorte."
   );
-  const encodedAddress = encodeURIComponent(shop.address);
-  const routeUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodedAddress}`;
+  const shopCoords = "-10.255667,-48.339345";
+  const officialMapsUrl = "https://maps.app.goo.gl/Videe1BRpgifhCYG9";
+  const routeUrl = `https://www.google.com/maps/dir/?api=1&destination=${shopCoords}`;
   const cancelNoticeLabel = formatDurationMin(shop.minCancelNoticeMin);
   const isClosed = shop.isEmergencyClosed;
 
@@ -1432,7 +1433,7 @@ export function BookingClient({
           <Reveal delay={150} className="mk-map">
             <iframe
               title="Mapa da Barbearia MK duCorte"
-              src={`https://www.google.com/maps?q=${encodedAddress}&output=embed`}
+              src={`https://www.google.com/maps?q=${shopCoords}&z=17&output=embed`}
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
             />
@@ -1450,7 +1451,7 @@ export function BookingClient({
             <a href={shopWhatsAppUrl} target="_blank" rel="noreferrer">
               {formatBrPhone(shop.phone)}
             </a>
-            <a href={shop.mapsUrl} target="_blank" rel="noreferrer">
+            <a href={officialMapsUrl} target="_blank" rel="noreferrer">
               Google Maps
             </a>
             <Link href="/privacidade">Privacidade (LGPD)</Link>

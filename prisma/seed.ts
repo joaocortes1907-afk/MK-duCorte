@@ -26,8 +26,7 @@ async function main() {
       name: "MK duCorte",
       rating: 5.0,
       address: "Quadra ARSO 121, Avenida LO 27, 20 — Plano Diretor Sul, Palmas/TO (CEP 77019-421)",
-      mapsUrl:
-        "https://www.google.com/maps/search/?api=1&query=Quadra+ARSO+121+Avenida+LO+27+20+Plano+Diretor+Sul+Palmas+TO+77019-421",
+      mapsUrl: "https://maps.app.goo.gl/Videe1BRpgifhCYG9",
       phone: "5563984285282",
       timezone: "America/Araguaina",
       minCancelNoticeMin: 120,
