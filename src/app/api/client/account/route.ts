@@ -53,9 +53,11 @@ export async function DELETE(request: NextRequest) {
         },
       });
 
-      await tx.customerNote.deleteMany({
-        where: { phone: client.phone },
-      });
+      if (appointments.length > 0) {
+        await tx.customerNote.deleteMany({
+          where: { phone: client.phone },
+        });
+      }
 
       await tx.client.delete({
         where: { id: client.id },
