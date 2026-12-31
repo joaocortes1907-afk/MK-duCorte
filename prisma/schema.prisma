@@ -28,6 +28,7 @@ model Barber {
   name                 String
   email                String        @unique
   passwordHash         String
+  tokenVersion         Int           @default(0)
   role                 String        @default("ADMIN")
   commissionPct        Int           @default(50)
   productCommissionPct Int           @default(50)
@@ -69,6 +70,7 @@ model Client {
   phone               String               @unique
   email               String               @unique
   passwordHash        String
+  tokenVersion        Int                  @default(0)
   loyaltyPoints       Int                  @default(0)
   appointments        Appointment[]
   loyaltyTransactions LoyaltyTransaction[]

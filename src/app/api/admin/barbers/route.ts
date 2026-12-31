@@ -100,7 +100,7 @@ export async function POST(request: NextRequest) {
     }
 
     const [passwordHash, maxSort] = await Promise.all([
-      bcrypt.hash(password, 10),
+      bcrypt.hash(password, 12),
       prisma.barber.aggregate({ _max: { sortOrder: true } }),
     ]);
 

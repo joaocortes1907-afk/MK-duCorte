@@ -10,7 +10,7 @@ const registerSchema = z.object({
   name: z.string().trim().min(2, "Informe seu nome completo.").max(80),
   phone: brPhoneSchema,
   email: z.string().trim().email("Informe um e-mail válido."),
-  password: z.string().min(6, "A senha deve ter pelo menos 6 caracteres.").max(100),
+  password: z.string().min(8, "A senha deve ter pelo menos 8 caracteres.").max(100),
 });
 
 export async function POST(request: NextRequest) {
@@ -42,36 +42,21 @@ export async function POST(request: NextRequest) {
 
     if (existing) {
       return NextResponse.json(
-        {
-          error:
-            existing.email === email
-              ? "Este e-mail já está cadastrado."
-              : "Este número de celular já está cadastrado.",
-        },
+        { error: "Não foi possível concluir o cadastro com os dados informados." },
         { status: 409 }
       );
     }
 
-    const passwordHash = await bcrypt.hash(parsed.data.password, 10);
+    const passwordHash = await bcrypt.hash(parsed.data.password, 12);
 
-    const client = await prisma.$transaction(async (tx) => {
-      const created = await tx.client.create({
-        data: {
-          name: parsed.data.name,
-          phone,
-          email,
-          passwordHash,
-          loyaltyPoints: 0,
-        },
-      });
-
-      // Link any previous appointments with the same phone
-      await tx.appointment.updateMany({
-        where: { clientPhone: phone, clientId: null },
-        data: { clientId: created.id },
-      });
-
-      return created;
+    const client = await prisma.client.create({
+      data: {
+        name: parsed.data.name,
+        phone,
+        email,
+        passwordHash,
+        loyaltyPoints: 0,
+      },
     });
 
     const token = await signClientToken({
@@ -79,6 +64,7 @@ export async function POST(request: NextRequest) {
       email: client.email,
       name: client.name,
       phone: client.phone,
+      tokenVersion: client.tokenVersion,
     });
 
     const response = NextResponse.json(

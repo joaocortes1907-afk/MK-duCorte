@@ -87,14 +87,16 @@ export async function PATCH(
       }
     }
 
-    const passwordHash = password ? await bcrypt.hash(password, 10) : undefined;
+    const passwordHash = password ? await bcrypt.hash(password, 12) : undefined;
 
     const updated = await prisma.barber.update({
       where: { id },
       data: {
         ...(name !== undefined ? { name } : {}),
         ...(email !== undefined ? { email } : {}),
-        ...(passwordHash !== undefined ? { passwordHash } : {}),
+        ...(passwordHash !== undefined
+          ? { passwordHash, tokenVersion: { increment: 1 } }
+          : {}),
         ...(role !== undefined ? { role } : {}),
         ...(commissionPct !== undefined ? { commissionPct } : {}),
         ...(productCommissionPct !== undefined ? { productCommissionPct } : {}),

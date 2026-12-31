@@ -63,11 +63,11 @@ describe("Go-Live Security & Finance Fixes", () => {
   });
 
   describe("getClientIp", () => {
-    it("extracts the first IP from x-forwarded-for, falls back to x-real-ip, then unknown", () => {
+    it("extracts the rightmost trusted IP from x-forwarded-for, falls back to x-real-ip, then unknown", () => {
       const reqForwarded = new Request("https://mkducorte.com/api/auth/login", {
         headers: { "x-forwarded-for": "203.0.113.10, 10.0.0.1" },
       });
-      expect(getClientIp(reqForwarded)).toBe("203.0.113.10");
+      expect(getClientIp(reqForwarded)).toBe("10.0.0.1");
 
       const reqReal = new Request("https://mkducorte.com/api/auth/login", {
         headers: { "x-real-ip": "198.51.100.7" },

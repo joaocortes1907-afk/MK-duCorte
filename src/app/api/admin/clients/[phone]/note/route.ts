@@ -23,6 +23,19 @@ export async function PUT(
       );
     }
 
+    if (session.role !== "ADMIN") {
+      const hasRelation = await prisma.appointment.findFirst({
+        where: { barberId: session.barberId, clientPhone: normalizedPhone },
+        select: { id: true },
+      });
+      if (!hasRelation) {
+        return NextResponse.json(
+          { error: "Sem permissão para editar a ficha de um cliente que você ainda não atendeu." },
+          { status: 403 }
+        );
+      }
+    }
+
     const body = await request.json();
     const parsed = customerNoteSchema.safeParse(body);
     if (!parsed.success) {

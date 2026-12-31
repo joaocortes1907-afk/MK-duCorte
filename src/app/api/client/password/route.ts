@@ -2,14 +2,24 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { getClientSession } from "@/lib/client-auth";
+import { getClientSession, signClientToken, CLIENT_COOKIE_NAME } from "@/lib/client-auth";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(6, "Informe sua senha atual."),
-  newPassword: z.string().min(6, "A nova senha deve ter pelo menos 6 caracteres.").max(100),
+  newPassword: z.string().min(8, "A nova senha deve ter pelo menos 8 caracteres.").max(100),
 });
 
 export async function PATCH(request: NextRequest) {
+  const ip = getClientIp(request);
+  const limit = checkRateLimit(`client-password:${ip}`, 10, 15 * 60 * 1000);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: "Muitas tentativas. Tente novamente em alguns minutos." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfterSec) } }
+    );
+  }
+
   const session = await getClientSession();
   if (!session) {
     return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
@@ -35,13 +45,40 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: "Senha atual incorreta." }, { status: 400 });
     }
 
-    const passwordHash = await bcrypt.hash(parsed.data.newPassword, 10);
-    await prisma.client.update({
+    const passwordHash = await bcrypt.hash(parsed.data.newPassword, 12);
+    const updated = await prisma.client.update({
       where: { id: client.id },
-      data: { passwordHash },
+      data: {
+        passwordHash,
+        tokenVersion: { increment: 1 },
+      },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        phone: true,
+        tokenVersion: true,
+      },
     });
 
-    return NextResponse.json({ ok: true });
+    const token = await signClientToken({
+      clientId: updated.id,
+      email: updated.email,
+      name: updated.name,
+      phone: updated.phone,
+      tokenVersion: updated.tokenVersion,
+    });
+
+    const response = NextResponse.json({ ok: true });
+    response.cookies.set(CLIENT_COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+
+    return response;
   } catch (error) {
     console.error("PATCH /api/client/password error:", error);
     return NextResponse.json({ error: "Erro ao alterar senha." }, { status: 500 });

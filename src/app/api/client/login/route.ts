@@ -6,6 +6,8 @@ import { normalizeBrPhone } from "@/domain/phone";
 import { signClientToken, CLIENT_COOKIE_NAME } from "@/lib/client-auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
+const DUMMY_BCRYPT_HASH = "$2b$12$C6UzMDM.H6dfI/f/IKcEeO1J7x3vH6H7vN7m0F6mQ9E9k5o0X9S2W";
+
 const clientLoginSchema = z.object({
   identifier: z.string().trim().min(3, "Informe seu e-mail ou celular."),
   password: z.string().min(6, "Senha inválida."),
@@ -41,6 +43,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (!client) {
+      await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
       return NextResponse.json({ error: "E-mail/celular ou senha incorretos." }, { status: 401 });
     }
 
@@ -54,6 +57,7 @@ export async function POST(request: NextRequest) {
       email: client.email,
       name: client.name,
       phone: client.phone,
+      tokenVersion: client.tokenVersion,
     });
 
     const response = NextResponse.json({
@@ -71,7 +75,7 @@ export async function POST(request: NextRequest) {
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
       path: "/",
-      maxAge: 60 * 60 * 24 * 30,
+      maxAge: 60 * 60 * 24 * 7,
     });
 
     return response;

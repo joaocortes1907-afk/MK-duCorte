@@ -8,6 +8,7 @@ export interface ClientSessionPayload {
   email: string;
   name: string;
   phone: string;
+  tokenVersion?: number;
 }
 
 function getSecretKey(): Uint8Array {
@@ -24,7 +25,7 @@ export async function signClientToken(payload: ClientSessionPayload): Promise<st
   return new SignJWT({ ...payload })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("30d")
+    .setExpirationTime("7d")
     .sign(getSecretKey());
 }
 
@@ -42,6 +43,8 @@ export async function verifyClientToken(token: string): Promise<ClientSessionPay
         email: payload.email,
         name: payload.name,
         phone: payload.phone,
+        tokenVersion:
+          typeof payload.tokenVersion === "number" ? payload.tokenVersion : undefined,
       };
     }
     return null;
@@ -54,5 +57,31 @@ export async function getClientSession(): Promise<ClientSessionPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(CLIENT_COOKIE_NAME)?.value;
   if (!token) return null;
-  return verifyClientToken(token);
+
+  const payload = await verifyClientToken(token);
+  if (!payload) return null;
+
+  const { prisma } = await import("@/lib/prisma");
+  const client = await prisma.client.findUnique({
+    where: { id: payload.clientId },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phone: true,
+      tokenVersion: true,
+    },
+  });
+
+  if (!client || client.tokenVersion !== (payload.tokenVersion ?? 0)) {
+    return null;
+  }
+
+  return {
+    clientId: client.id,
+    name: client.name,
+    email: client.email,
+    phone: client.phone,
+    tokenVersion: client.tokenVersion,
+  };
 }

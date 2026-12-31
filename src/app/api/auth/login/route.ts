@@ -5,6 +5,8 @@ import { loginSchema } from "@/lib/validators";
 import { signSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
+const DUMMY_BCRYPT_HASH = "$2b$12$C6UzMDM.H6dfI/f/IKcEeO1J7x3vH6H7vN7m0F6mQ9E9k5o0X9S2W";
+
 export async function POST(request: NextRequest) {
   try {
     const ip = getClientIp(request);
@@ -30,6 +32,7 @@ export async function POST(request: NextRequest) {
     const barber = await prisma.barber.findUnique({ where: { email } });
 
     if (!barber || !barber.isActive) {
+      await bcrypt.compare(parsed.data.password, DUMMY_BCRYPT_HASH);
       return NextResponse.json({ error: "E-mail ou senha incorretos." }, { status: 401 });
     }
 
@@ -43,6 +46,7 @@ export async function POST(request: NextRequest) {
       email: barber.email,
       name: barber.name,
       role: barber.role,
+      tokenVersion: barber.tokenVersion,
     });
 
     const response = NextResponse.json({

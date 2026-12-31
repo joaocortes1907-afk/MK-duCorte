@@ -17,17 +17,29 @@ function pruneStaleEntries(now: number): void {
 }
 
 export function getClientIp(request: Request): string {
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    const firstIp = forwardedFor.split(",")[0]?.trim();
-    if (firstIp) {
-      return firstIp;
+  const vercelForwarded = request.headers.get("x-vercel-forwarded-for");
+  if (vercelForwarded) {
+    const ip = vercelForwarded.split(",")[0]?.trim();
+    if (ip) {
+      return ip;
     }
   }
 
   const realIp = request.headers.get("x-real-ip")?.trim();
   if (realIp) {
     return realIp;
+  }
+
+  const forwardedFor = request.headers.get("x-forwarded-for");
+  if (forwardedFor) {
+    const parts = forwardedFor
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean);
+    const rightmostIp = parts[parts.length - 1];
+    if (rightmostIp) {
+      return rightmostIp;
+    }
   }
 
   return "unknown";

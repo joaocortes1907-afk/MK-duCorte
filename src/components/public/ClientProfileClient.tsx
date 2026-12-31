@@ -23,6 +23,7 @@ import {
 import { BrandMark } from "@/components/ui/BrandMark";
 import { formatBrPhone, maskBrPhoneInput } from "@/domain/phone";
 import { formatCurrencyBRL, formatShopDateBR } from "@/lib/format";
+import { clearStoredBookings } from "@/lib/client-storage";
 
 interface LoyaltyRewardItem {
   id: string;
@@ -149,6 +150,7 @@ export function ClientProfileClient() {
 
   const handleLogout = async () => {
     await fetch("/api/client/logout", { method: "POST" });
+    clearStoredBookings();
     setClient(null);
     setRewards([]);
   };
@@ -216,6 +218,7 @@ export function ClientProfileClient() {
     if (!ok) return;
     const res = await fetch("/api/client/account", { method: "DELETE" });
     if (res.ok) {
+      clearStoredBookings();
       setClient(null);
       setRewards([]);
     }
@@ -416,12 +419,12 @@ export function ClientProfileClient() {
                 </div>
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                    Senha (mín. 6 caracteres)
+                    Senha (mín. 8 caracteres)
                   </label>
                   <input
                     type="password"
                     required
-                    minLength={6}
+                    minLength={8}
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
                     placeholder="••••••••"
@@ -800,12 +803,12 @@ export function ClientProfileClient() {
               </div>
               <div>
                 <label className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                  Nova Senha (mín. 6 caracteres)
+                  Nova Senha (mín. 8 caracteres)
                 </label>
                 <input
                   type="password"
                   required
-                  minLength={6}
+                  minLength={8}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   className="w-full min-h-[44px] rounded-xl border border-[#242428] bg-[#18181B] px-3 text-sm text-white focus:border-white focus:outline-none"

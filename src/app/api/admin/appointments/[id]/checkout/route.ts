@@ -60,6 +60,13 @@ export async function POST(
       );
     }
 
+    if (existing.status === "COMPLETED" && session.role !== "ADMIN") {
+      return NextResponse.json(
+        { error: "Comanda já concluída. Apenas o administrador pode retificar." },
+        { status: 409 }
+      );
+    }
+
     const redeemedRewardId = parsed.data.redeemedRewardId ?? null;
 
     if (
@@ -187,14 +194,18 @@ export async function POST(
       : discountCents > 0
         ? manualNote
         : null;
-    const paidAt = new Date();
-
     const updated = await prisma.$transaction(async (tx) => {
       const freshAppt = await tx.appointment.findUnique({ where: { id } });
       if (!freshAppt) {
         throw new CheckoutRedemptionError("Agendamento não encontrado.", 404);
       }
       const wasCompleted = freshAppt.status === "COMPLETED";
+      if (wasCompleted && session.role !== "ADMIN") {
+        throw new CheckoutRedemptionError(
+          "Comanda já concluída. Apenas o administrador pode retificar.",
+          409
+        );
+      }
 
       const targetClient = freshAppt.clientId
         ? await tx.client.findUnique({ where: { id: freshAppt.clientId } })
@@ -276,7 +287,7 @@ export async function POST(
         data: {
           status: "COMPLETED",
           paymentMethod: parsed.data.paymentMethod,
-          paidAt,
+          paidAt: freshAppt.paidAt ?? new Date(),
           totalCents,
           discountCents,
           discountNote,

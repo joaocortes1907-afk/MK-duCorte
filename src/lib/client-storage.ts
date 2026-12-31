@@ -37,3 +37,12 @@ export function saveStoredBooking(ref: { bookingCode: string; phone: string }): 
     // Ignore quota errors
   }
 }
+
+export function clearStoredBookings(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}

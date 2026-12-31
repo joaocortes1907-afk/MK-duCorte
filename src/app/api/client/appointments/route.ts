@@ -14,7 +14,7 @@ export async function GET() {
 
   const appointments = await prisma.appointment.findMany({
     where: {
-      OR: [{ clientId: session.clientId }, { clientPhone: session.phone }],
+      clientId: session.clientId,
     },
     include: {
       services: true,

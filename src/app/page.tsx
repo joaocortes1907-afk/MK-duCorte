@@ -5,6 +5,16 @@ import { BookingClient } from "@/components/public/BookingClient";
 
 export const dynamic = "force-dynamic";
 
+function formatPublicReviewerName(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) {
+    return parts[0] ?? "Cliente";
+  }
+  const firstName = parts[0];
+  const lastInitial = parts[parts.length - 1][0]?.toUpperCase();
+  return lastInitial ? `${firstName} ${lastInitial}.` : firstName;
+}
+
 export default async function HomePage() {
   const [settings, businessHours, services, barbers, reviewStats, rawRecentReviews, clientSession] =
     await Promise.all([
@@ -53,7 +63,7 @@ export default async function HomePage() {
     id: r.id,
     rating: r.rating,
     comment: r.comment,
-    clientName: r.clientName,
+    clientName: formatPublicReviewerName(r.clientName),
     barberName: r.barber?.name ?? "Barbeiro",
     createdAt: r.createdAt.toISOString(),
   }));

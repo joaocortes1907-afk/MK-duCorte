@@ -8,6 +8,7 @@ export interface SessionPayload {
   email: string;
   name: string;
   role: string;
+  tokenVersion?: number;
 }
 
 function getSecretKey(): Uint8Array {
@@ -42,6 +43,8 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
         email: payload.email,
         name: payload.name,
         role: payload.role,
+        tokenVersion:
+          typeof payload.tokenVersion === "number" ? payload.tokenVersion : undefined,
       };
     }
     return null;
@@ -61,10 +64,17 @@ export async function getAdminSession(): Promise<SessionPayload | null> {
   const { prisma } = await import("@/lib/prisma");
   const barber = await prisma.barber.findUnique({
     where: { id: payload.barberId },
-    select: { id: true, name: true, email: true, role: true, isActive: true },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      isActive: true,
+      tokenVersion: true,
+    },
   });
 
-  if (!barber || !barber.isActive) {
+  if (!barber || !barber.isActive || barber.tokenVersion !== (payload.tokenVersion ?? 0)) {
     return null;
   }
 
@@ -73,6 +83,7 @@ export async function getAdminSession(): Promise<SessionPayload | null> {
     email: barber.email,
     name: barber.name,
     role: barber.role,
+    tokenVersion: barber.tokenVersion,
   };
 }
 

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createPublicAppointmentSchema } from "@/lib/validators";
 import { generateAvailableSlots, hasScheduleConflict } from "@/domain/slots";
@@ -20,6 +21,36 @@ class BookingError extends Error {
     public status: number
   ) {
     super(message);
+  }
+}
+
+function isSerializationConflict(error: unknown): boolean {
+  return (
+    (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") ||
+    (typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: unknown }).code === "P2034")
+  );
+}
+
+async function runSerializableTransaction<T>(
+  fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  maxRetries = 2
+): Promise<T> {
+  let attempt = 0;
+  while (true) {
+    try {
+      return await prisma.$transaction(fn, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
+    } catch (error) {
+      if (isSerializationConflict(error) && attempt < maxRetries) {
+        attempt += 1;
+        continue;
+      }
+      throw error;
+    }
   }
 }
 
@@ -67,7 +98,10 @@ export async function POST(request: NextRequest) {
     const dayOfWeek = getDayOfWeek(date);
     const { start: dayStart, end: dayEnd } = getShopDayBounds(date);
 
-    const created = await prisma.$transaction(async (tx) => {
+    const clientSession = await getClientSession();
+    const clientId = clientSession?.clientId ?? null;
+
+    const created = await runSerializableTransaction(async (tx) => {
       const settings = await tx.shopSettings.findUnique({ where: { id: "default" } });
       if (settings?.isEmergencyClosed) {
         throw new BookingError(
@@ -252,16 +286,11 @@ export async function POST(request: NextRequest) {
         bookingCode = generateBookingCode();
       }
 
-      const clientSession = await getClientSession();
-      const matchedClient = clientSession
-        ? { id: clientSession.clientId }
-        : await tx.client.findUnique({ where: { phone: clientPhone }, select: { id: true } });
-
       const appt = await tx.appointment.create({
         data: {
           bookingCode,
           barberId: selectedBarber.id,
-          clientId: matchedClient?.id ?? null,
+          clientId,
           clientName,
           clientPhone,
           startAt,
@@ -295,6 +324,12 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof BookingError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    if (isSerializationConflict(error)) {
+      return NextResponse.json(
+        { error: "Este horário acabou de ser ocupado. Por favor, tente novamente." },
+        { status: 409 }
+      );
     }
     console.error("POST /api/appointments error:", error);
     return NextResponse.json({ error: "Erro ao confirmar agendamento." }, { status: 500 });
